@@ -39,13 +39,13 @@ const PRODUTOS = {
   ponto: { nome: 'AVA Ponto', cor: '#6C4DFF', txt: 'Registro de ponto por reconhecimento facial com IA', href: `${AVA}/ponto`,
     svg: '<svg width="42" height="42" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="gP" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6C4DFF"/><stop offset="1" stop-color="#12D8C4"/></linearGradient></defs><circle cx="50" cy="50" r="38" stroke="url(#gP)" stroke-width="10" fill="none"/><circle cx="50" cy="24" r="5" fill="url(#gP)"/><path d="M31 70L50 44L69 70" stroke="url(#gP)" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>' },
   consultoria: { nome: 'Avantte Consultoria', cor: '#0E1B2E', txt: 'Gestão, processos e implantação de tecnologia e IA na operação', href: '/consultoria',
-    svg: '<svg width="42" height="42" viewBox="0 0 30 30" aria-hidden="true"><rect width="30" height="30" rx="8" fill="#0E1B2E"/><path d="M11 9l7 6-7 6" stroke="#12D8C4" stroke-width="3.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>' },
+    svg: '<svg width="42" height="42" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="24" fill="#0E1B2E"/><path d="M38 28 L62 50 L38 72" stroke="#FFFFFF" stroke-width="13" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="74" cy="72" r="7" fill="#12D8C4"/></svg>' },
 };
 const CHECK = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#B3261E" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/></svg>';
-const LOGO = '<svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><rect width="30" height="30" rx="8" fill="#12D8C4"/><path d="M11 9l7 6-7 6" stroke="#0E1B2E" stroke-width="3.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const LOGO = '<svg width="32" height="32" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="24" fill="#12D8C4"/><path d="M38 28 L62 50 L38 72" stroke="#0E1B2E" stroke-width="13" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="74" cy="72" r="7" fill="#0E1B2E"/></svg>';
 
 const ORG = () => ({ '@type': 'Organization', '@id': `${BASE()}/#org`, name: 'Grupo Avantte', legalName: EMPRESA.legal, url: BASE(), email: EMPRESA.email,
-  logo: `${AVA}/brand/favicon.png`, taxID: EMPRESA.cnpj,
+  logo: `${BASE()}/g/logo.png`, taxID: EMPRESA.cnpj,
   address: { '@type': 'PostalAddress', streetAddress: EMPRESA.rua, addressLocality: EMPRESA.cidade, addressRegion: EMPRESA.uf, postalCode: EMPRESA.cep, addressCountry: 'BR' },
   sameAs: ['https://www.instagram.com/grupoavantte/', AVA],
   subOrganization: { '@type': 'Organization', name: 'AVA Connect', url: AVA, description: 'Divisão de tecnologia do Grupo Avantte' } });
@@ -62,7 +62,7 @@ function pagina({ rota, titulo, descricao, corpo, schema = [], noindex = false, 
 <meta property="og:title" content="${esc(titulo)}"><meta property="og:description" content="${esc(descricao)}"><meta property="og:url" content="${esc(url)}">
 <meta property="og:image" content="${BASE()}/g/og.png"><meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#0E1B2E">
 ${gsc ? `<meta name="google-site-verification" content="${esc(gsc)}">` : ''}${bing ? `<meta name="msvalidate.01" content="${esc(bing)}">` : ''}
-<link rel="icon" href="${AVA}/brand/favicon.png"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="icon" href="/g/favicon.ico" sizes="any"><link rel="icon" type="image/png" href="/g/favicon-32.png"><link rel="apple-touch-icon" href="/g/apple-touch-icon.png"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/g/site.css?v=${ATUALIZADO}">
 ${ld({ '@graph': [ORG(), { '@type': 'WebSite', '@id': `${BASE()}/#site`, url: BASE(), name: 'Grupo Avantte', inLanguage: 'pt-BR', publisher: { '@id': `${BASE()}/#org` } }, ...schema] })}
@@ -265,6 +265,12 @@ export function rotasGrupo(app) {
   const html = (fn) => (_req, res) => res.type('html').set('cache-control', 'public, max-age=600').send(fn());
   r.get('/g/site.css', (_req, res) => res.type('text/css').set('cache-control', 'public, max-age=86400').send(CSS));
   r.get('/g/og.png', (_req, res) => res.set('cache-control', 'public, max-age=86400').sendFile(path.resolve('public/brand/grupo-og.png')));
+  const arq = (nome, tipo) => (_req, res) => res.type(tipo).set('cache-control', 'public, max-age=604800').sendFile(path.resolve(`public/brand/${nome}`));
+  r.get('/g/favicon.ico', arq('grupo-favicon.ico', 'image/x-icon'));
+  r.get('/favicon.ico', arq('grupo-favicon.ico', 'image/x-icon'));
+  r.get('/g/favicon-32.png', arq('grupo-favicon-32.png', 'png'));
+  r.get('/g/apple-touch-icon.png', arq('grupo-favicon-180.png', 'png'));
+  r.get('/g/logo.png', arq('grupo-simbolo.png', 'png'));
   r.get('/', html(home));
   r.get('/consultoria', html(consultoria));
   r.get('/ava-connect', html(avaConnect));
