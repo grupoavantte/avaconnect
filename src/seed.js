@@ -56,7 +56,7 @@ WHATSAPP
 - O pagamento das vendas cai direto na conta Asaas da empresa cliente, não na Avantte.
 
 DIAGNÓSTICO EMPRESARIAL
-- 13 perguntas pelo WhatsApp, cerca de 5 minutos. Nota geral grátis na hora; relatório completo das 10 áreas com plano de 90 dias por R$ 297.
+- 13 perguntas pelo WhatsApp, cerca de 5 minutos. Grátis na hora: nota geral, nota de cada uma das 10 áreas (riscos, pontos de atenção e pontos fortes) e as maiores oportunidades. O detalhamento e o plano de 90 dias ficam no relatório completo, opcional; o valor aparece ao final do diagnóstico.
 
 CONSULTORIA AVANTTE
 - Executa o plano de melhorias junto com o empresário. A primeira reunião é gratuita; o valor é definido na reunião.

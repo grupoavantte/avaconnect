@@ -180,17 +180,24 @@ export function responderDiagnostico(diag, texto) {
 export function mensagemPrevia(diag, tenant) {
   const notas = JSON.parse(diag.notas);
   const ord = AREAS.map((a) => ({ ...a, nota: notas[a.id] })).sort((x, y) => x.nota - y.nota);
-  const criticos = ord.filter((a) => nivel(a.nota) === 'critico');
+  const linha = (a) => `• ${a.nome}: *${a.nota}/100*`;
+  const riscos = ord.filter((a) => nivel(a.nota) === 'critico');
   const atencao = ord.filter((a) => nivel(a.nota) === 'atencao');
-  const piores = ord.slice(0, 3).map((a) => `• ${a.nome}`).join('\n');
-  return `✅ *Diagnóstico concluído!*\n\n*Nota geral da sua empresa: ${diag.nota_geral}/100*\n` +
-    `${criticos.length} área(s) em nível crítico e ${atencao.length} em atenção.\n\nAs áreas que mais precisam de cuidado agora:\n${piores}\n\n` +
-    `No *relatório completo* você recebe a situação de cada uma das 10 áreas, as melhorias recomendadas e um plano de ação de 90 dias.`;
+  const fortes = ord.filter((a) => nivel(a.nota) === 'bom');
+  const oportunidades = ord.slice(0, 3);
+  const nMelhorias = oportunidades.reduce((t, a) => t + (BIBLIOTECA[a.id]?.melhorias?.length || 0), 0);
+  const partes = [`✅ *Diagnóstico concluído!*\n\n*Nota geral da sua empresa: ${diag.nota_geral}/100* (${NIVEL_NOME[nivel(diag.nota_geral)]})`];
+  if (riscos.length) partes.push(`🔴 *Riscos* (onde a empresa pode estar perdendo dinheiro agora)\n${riscos.map(linha).join('\n')}`);
+  if (atencao.length) partes.push(`🟡 *Pontos de atenção*\n${atencao.map(linha).join('\n')}`);
+  if (fortes.length) partes.push(`🟢 *Pontos fortes*\n${fortes.map(linha).join('\n')}`);
+  partes.push(`💡 *Maiores oportunidades*\n${oportunidades.map((a) => `• ${a.nome}: ${100 - a.nota} pontos para ganhar 🔒`).join('\n')}`);
+  partes.push(`🔒 Encontrei *${nMelhorias} melhorias* nessas áreas. O que está causando cada risco, o que fazer em cada uma e a ordem certa estão no *relatório completo*, com o plano de ação de 90 dias.`);
+  return partes.join('\n\n');
 }
 
 export function mensagemPagamento(diag, url) {
   const valor = Number(diag.valor).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-  return `Para liberar o relatório completo, o investimento é de *${valor}* (Pix ou cartão):\n${url}\n\nAssim que o pagamento for confirmado, eu te envio o relatório aqui mesmo.`;
+  return `Para ver o detalhamento de cada risco e oportunidade, libere o relatório completo por *${valor}* (Pix, boleto ou cartão):\n${url}\n\nAssim que o pagamento for confirmado, eu envio o relatório aqui mesmo.`;
 }
 
 export function dadosRelatorio(diag) {

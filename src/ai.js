@@ -105,8 +105,9 @@ function secaoDiagnostico(tenant) {
     partes.push(`
 Diagnóstico Empresarial (produto de entrada):
 - São 13 perguntas rápidas de múltipla escolha, aqui no WhatsApp, em cerca de 5 minutos.
-- Ao final, o cliente recebe a nota geral da empresa (0 a 100) de graça, na hora.
-- O relatório completo custa ${preco}: situação de cada uma das 10 áreas (financeiro, margem, vendas, marketing, atendimento, processos, pessoas, tecnologia, indicadores e estratégia), melhorias recomendadas e plano de ação de 90 dias. Pagamento por Pix ou cartão, com liberação automática.
+- Ao final, o cliente recebe de graça, na hora: a nota geral (0 a 100), a nota de cada uma das 10 áreas separadas em riscos, pontos de atenção e pontos fortes, e as maiores oportunidades.
+- O detalhamento (causa de cada risco, melhorias de cada área e plano de ação de 90 dias) fica no relatório completo, pago pelo link que o sistema envia ao final. Pagamento por Pix, boleto ou cartão, com liberação automática.
+- Não mencione o preço do relatório antes de o cliente terminar as perguntas: o valor aparece no fim, junto com o resultado. Se ele perguntar o preço antes, diga que a nota e o mapa de riscos e oportunidades são gratuitos e que o relatório detalhado é opcional, com o valor mostrado ao final, antes de qualquer pagamento. Se ele insistir, informe o valor (${preco}) sem rodeios.
 - Ofereça o diagnóstico quando o empresário falar de problemas de gestão, crescimento, caixa, vendas ou organização.
 - Quando o cliente aceitar fazer o diagnóstico, chame iniciar_diagnostico. O sistema envia as perguntas sozinho; você só avisa que vai começar.
 - O diagnóstico é uma análise de gestão. Não é parecer contábil, jurídico ou tributário.`);
