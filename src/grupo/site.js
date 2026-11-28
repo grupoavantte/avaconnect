@@ -173,7 +173,7 @@ var brl=function(v){return v.toLocaleString('pt-BR',{style:'currency',currency:'
 var n=function(k){var e=f.querySelector('[name='+k+']');var v=parseFloat(String(e&&e.value||'').replace(/\\./g,'').replace(',','.'));return isFinite(v)&&v>0?v:0};
 function calc(){var r='',m='';
 if(t==='cobranca'){var a=n('atraso'),d=n('devedores');if(a){r='<b>'+brl(a)+'</b> parados'+(d?' com <b>'+d+'</b> clientes':'')+'. Na assessoria, você só paga uma parte do que voltar para o caixa. Se nada voltar, não paga nada.';m='Tenho '+brl(a)+' em atraso'+(d?' com '+d+' clientes':'')+' e quero a assessoria de cobrança.'}}
-if(t==='credito'){var v=n('vendas'),c=n('calote'),g=n('margem');if(v&&c){var p=c/v*100;r='O calote foi <b>'+p.toLocaleString('pt-BR',{maximumFractionDigits:1})+'%</b> das vendas a prazo.';if(g){r+=' Com margem de '+g+'%, foi preciso vender <b>'+brl(c/(g/100))+'</b> só para repor esse prejuízo.'}m='Vendo '+brl(v)+' a prazo por ano e tive '+brl(c)+' de calote. Quero a análise de crédito.'}}
+if(t==='credito'){var v=n('vendas'),c=n('inadimplencia'),g=n('margem');if(v&&c){var p=c/v*100;r='A inadimplência foi de <b>'+p.toLocaleString('pt-BR',{maximumFractionDigits:1})+'%</b> das vendas a prazo.';if(g){r+=' Com margem de '+g+'%, foi preciso vender <b>'+brl(c/(g/100))+'</b> só para repor esse prejuízo.'}m='Vendo '+brl(v)+' a prazo por ano e tive '+brl(c)+' de inadimplência. Quero a análise de crédito.'}}
 if(t==='rh'){var s=n('saidas'),u=n('custo');if(s&&u){r='A rotatividade custou cerca de <b>'+brl(s*u)+'</b> no último ano.';m=s+' pessoas saíram em até 90 dias no último ano. Quero ajuda com recrutamento e seleção.'}}
 if(t==='captacao'){var b=n('verba'),k=n('clientes');if(b){r=k?'Cada cliente novo custa hoje cerca de <b>'+brl(b/k)+'</b> em anúncios.':'Sem clientes medidos, não dá para saber quanto custa cada um. É o primeiro ponto que resolvemos.';m='Invisto '+brl(b)+' por mês em anúncios'+(k?' e recebo cerca de '+k+' clientes novos':'')+'. Quero a captação de clientes.'}}
 out.innerHTML=r||'Preencha os campos para ver o resultado.';var ta=document.querySelector('#contato textarea[name=mensagem]');if(ta&&m)ta.value=m}
@@ -210,7 +210,7 @@ const ciclo = () => `<div class="ciclo" role="img" aria-label="Atrair, atender e
 
 function indiceServicos() {
   const fam = FAMILIAS.find((f) => f.id === 'servicos');
-  const corpo = `<div class="top"><div class="hero" style="padding-bottom:56px"><div><div class="eyebrow">Serviços Avantte</div><h1>Mais clientes, menos calote, <em>dinheiro no caixa.</em></h1><p class="lead">A Avantte executa a captação, a análise de crédito, a cobrança e o recrutamento da sua empresa, com consultoria e inteligência artificial trabalhando juntas.</p><div class="ctas"><a class="btn" href="#frentes">Ver os serviços</a><a class="btn-line" href="/diagnostico">Fazer o diagnóstico</a></div></div></div></div>
+  const corpo = `<div class="top"><div class="hero" style="padding-bottom:56px"><div><div class="eyebrow">Serviços Avantte</div><h1>Mais clientes, menos inadimplência, <em>dinheiro no caixa.</em></h1><p class="lead">A Avantte executa a captação, a análise de crédito, a cobrança e o recrutamento da sua empresa, com consultoria e inteligência artificial trabalhando juntas.</p><div class="ctas"><a class="btn" href="#frentes">Ver os serviços</a><a class="btn-line" href="/diagnostico">Fazer o diagnóstico</a></div></div></div></div>
 <section class="sec"><div class="eyebrow">O caminho do dinheiro</div><h2>Do primeiro anúncio ao dinheiro na conta.</h2>${ciclo()}</section>
 <section class="sec" id="frentes"><div class="eyebrow">Três frentes</div><h2>Escolha por onde começar.</h2>${frentesHtml()}</section>
 <section class="sec"><h2>Todos os serviços</h2><div class="grid">${SERVICOS.map((sv) => `<a class="card card-cta" href="/servicos/${sv.slug}" style="text-decoration:none;color:#0E1B2E"><h3>${esc(sv.nome)}</h3><p>${esc(sv.cardTxt)}</p><b>${esc(sv.botao)} →</b></a>`).join('')}</div></section>${cta()}`;
@@ -237,7 +237,7 @@ const HOME_FAQ = [['Preciso contratar as duas divisões?', 'Não. Você pode con
 
 function home() {
   const corpo = `<div class="top"><div class="hero"><div><div class="eyebrow">Grupo Avantte · Consultoria e tecnologia</div>
-<h1>Mais clientes, menos calote, <em>dinheiro no caixa.</em></h1>
+<h1>Mais clientes, menos inadimplência, <em>dinheiro no caixa.</em></h1>
 <p class="lead">A Avantte executa a captação, a análise de crédito, a cobrança e o recrutamento da sua empresa, com consultoria e a AVA, nossa inteligência artificial, trabalhando juntas.</p>
 <div class="ctas"><a class="btn" href="#frentes">Ver os serviços</a><a class="btn-line" href="/diagnostico">Fazer o diagnóstico</a></div><p class="note">Nota grátis em cerca de 5 minutos · relatório completo por R$ 297</p></div>
 <div><div class="chat"><div style="font-weight:700;margin-bottom:12px">AVA · <span style="color:#12D8C4;font-weight:500">online</span></div><div class="bubble">Oi! Sou a AVA, a IA do Grupo Avantte. O que mais toma o tempo da sua empresa hoje?</div>
