@@ -27,7 +27,7 @@ const ld = (o) => `<script type="application/ld+json">${JSON.stringify({ '@conte
 
 // Famílias de landing pages: rota, nome do índice e conteúdo.
 export const FAMILIAS = [
-  { id: 'servicos', titulo: 'Serviços', h1: 'Serviços da Avantte', desc: 'Cobrança, análise de crédito, recrutamento e captação de clientes executados pela Avantte, com tecnologia e IA por trás.', itens: SERVICOS },
+  { id: 'servicos', titulo: 'Serviços', h1: 'Serviços da Avantte', desc: 'Cobrança, análise de crédito e captação de clientes executados pela Avantte, com tecnologia e IA por trás.', itens: SERVICOS },
   { id: 'setores', titulo: 'Setores', h1: 'Consultoria e IA por setor', desc: 'Como a consultoria e a tecnologia AVA ajudam cada tipo de empresa.', itens: SETORES },
   { id: 'desafios', titulo: 'Desafios', h1: 'Desafios que resolvemos', desc: 'Os problemas mais comuns de quem dirige uma PME e como resolver cada um.', itens: DESAFIOS },
   { id: 'solucoes', titulo: 'Soluções', h1: 'Soluções e comparativos', desc: 'Produtos AVA, consultoria de implantação e comparativos para decidir com clareza.', itens: SOLUCOES },
@@ -206,15 +206,15 @@ ${foto(`servicos-${item.slug}`, `${item.nome}: empresário e consultor da Avantt
 // As três frentes (vender, receber, equipe) com os serviços de cada uma.
 const frentesHtml = () => `<div class="frentes">${FRENTES.map((f) => `<div class="frente">${foto(f.foto, `${f.nome}: empresário com consultor da Avantte`, { cls: 'foto foto-card' })}<h3>${esc(f.nome)}</h3><p>${esc(f.txt)}</p>${f.selo ? `<div class="selo selo-claro">${OK}<span>${esc(f.selo)}</span></div>` : ''}<div class="frente-links">${f.itens.map(([n, h]) => `<a href="${h}">${esc(n)} <span aria-hidden="true">→</span></a>`).join('')}</div></div>`).join('')}</div>`;
 
-const ciclo = () => `<div class="ciclo" role="img" aria-label="Atrair, atender e vender, aprovar o prazo e receber"><div><b>Atrair</b><span>Captação de clientes</span></div><i aria-hidden="true">→</i><div><b>Atender e vender</b><span>AVA Talk</span></div><i aria-hidden="true">→</i><div><b>Aprovar o prazo</b><span>Análise de crédito</span></div><i aria-hidden="true">→</i><div><b>Receber</b><span>Assessoria de cobrança</span></div></div><p class="ciclo-base">Na base: recrutamento, seleção e AVA Ponto cuidam da equipe que faz tudo isso acontecer.</p>`;
+const ciclo = () => `<div class="ciclo" role="img" aria-label="Atrair, atender e vender, aprovar o prazo e receber"><div><b>Atrair</b><span>Captação de clientes</span></div><i aria-hidden="true">→</i><div><b>Atender e vender</b><span>AVA Talk</span></div><i aria-hidden="true">→</i><div><b>Aprovar o prazo</b><span>Análise de crédito</span></div><i aria-hidden="true">→</i><div><b>Receber</b><span>Assessoria de cobrança</span></div></div><p class="ciclo-base">Na base: AVA Ponto e AVA Manager organizam a equipe e a gestão que fazem tudo isso acontecer.</p>`;
 
 function indiceServicos() {
   const fam = FAMILIAS.find((f) => f.id === 'servicos');
-  const corpo = `<div class="top"><div class="hero" style="padding-bottom:56px"><div><div class="eyebrow">Serviços Avantte</div><h1>Mais clientes, menos inadimplência, <em>dinheiro no caixa.</em></h1><p class="lead">A Avantte executa a captação, a análise de crédito, a cobrança e o recrutamento da sua empresa, com consultoria e inteligência artificial trabalhando juntas.</p><div class="ctas"><a class="btn" href="#frentes">Ver os serviços</a><a class="btn-line" href="/diagnostico">Fazer o diagnóstico</a></div></div></div></div>
+  const corpo = `<div class="top"><div class="hero" style="padding-bottom:56px"><div><div class="eyebrow">Serviços Avantte</div><h1>Mais clientes, menos inadimplência, <em>dinheiro no caixa.</em></h1><p class="lead">A Avantte executa a captação, a análise de crédito e a cobrança da sua empresa, com consultoria e inteligência artificial trabalhando juntas.</p><div class="ctas"><a class="btn" href="#frentes">Ver os serviços</a><a class="btn-line" href="/diagnostico">Fazer o diagnóstico</a></div></div></div></div>
 <section class="sec"><div class="eyebrow">O caminho do dinheiro</div><h2>Do primeiro anúncio ao dinheiro na conta.</h2>${ciclo()}</section>
 <section class="sec" id="frentes"><div class="eyebrow">Três frentes</div><h2>Escolha por onde começar.</h2>${frentesHtml()}</section>
 <section class="sec"><h2>Todos os serviços</h2><div class="grid">${SERVICOS.map((sv) => `<a class="card card-cta" href="/servicos/${sv.slug}" style="text-decoration:none;color:#0E1B2E">${iconeServico(sv.slug)}<h3>${esc(sv.nome)}</h3><p>${esc(sv.cardTxt)}</p><b>${esc(sv.botao)} →</b></a>`).join('')}</div></section>${cta()}`;
-  return pagina({ rota: '/servicos', titulo: `${fam.h1}: cobrança, crédito, recrutamento e captação`, descricao: fam.desc, corpo,
+  return pagina({ rota: '/servicos', titulo: `${fam.h1}: cobrança, crédito e captação`, descricao: fam.desc, corpo,
     schema: [crumbLd([['Início', '/'], ['Serviços', '/servicos']]), { '@type': 'ItemList', itemListElement: SERVICOS.map((i, n) => ({ '@type': 'ListItem', position: n + 1, url: `${BASE()}/servicos/${i.slug}`, name: i.nome })) }] });
 }
 
@@ -238,7 +238,7 @@ const HOME_FAQ = [['Preciso contratar as duas divisões?', 'Não. Você pode con
 function home() {
   const corpo = `<div class="top"><div class="hero"><div><div class="eyebrow">Grupo Avantte · Consultoria e tecnologia</div>
 <h1>Mais clientes, menos inadimplência, <em>dinheiro no caixa.</em></h1>
-<p class="lead">A Avantte executa a captação, a análise de crédito, a cobrança e o recrutamento da sua empresa, com consultoria e a AVA, nossa inteligência artificial, trabalhando juntas.</p>
+<p class="lead">A Avantte executa a captação, a análise de crédito e a cobrança da sua empresa, com consultoria e a AVA, nossa inteligência artificial, trabalhando juntas.</p>
 <div class="ctas"><a class="btn" href="#frentes">Ver os serviços</a><a class="btn-line" href="/diagnostico">Fazer o diagnóstico</a></div><p class="note">Diagnóstico grátis em cerca de 5 minutos: nota, riscos e oportunidades da sua empresa</p></div>
 <div><div class="chat"><div style="font-weight:700;margin-bottom:12px">AVA · <span style="color:#12D8C4;font-weight:500">online</span></div><div class="bubble">Oi! Sou a AVA, a IA do Grupo Avantte. O que mais toma o tempo da sua empresa hoje?</div>
 <div class="chips"><a href="/desafios/perder-clientes-no-whatsapp">Atender clientes</a><a href="/desafios/vendas-dependem-do-dono">Vender mais</a><a href="/desafios/fluxo-de-caixa-desorganizado">Organizar o caixa</a><a href="/desafios/controle-de-ponto-e-horas-extras">Controlar o ponto</a><a href="/solucoes/consultoria-para-implantar-ia">Usar IA na operação</a></div></div></div></div>
@@ -256,7 +256,7 @@ ${fotoBand('home-hero', 'Empresária acompanhando o atendimento aos clientes pel
 <section class="sec split" id="contato" style="align-items:center"><div><div class="eyebrow">Fale com a gente</div><h2>Conte o seu desafio. A AVA chama você no WhatsApp em instantes.</h2><p style="color:#46546B;font-size:17px">Um especialista do Grupo Avantte entra na conversa quando o caso pede.</p></div>${formulario({ origem: 'home' })}</section>
 <section class="sec" style="max-width:860px"><h2>Perguntas frequentes</h2>${faqHtml(HOME_FAQ)}</section>${cta()}`;
   return pagina({ rota: '/', titulo: 'Grupo Avantte | Captação, crédito, cobrança e IA para PMEs',
-    descricao: 'Captação de clientes, análise de crédito, cobrança e recrutamento executados pela Avantte, com consultoria e a AVA, nossa inteligência artificial.', corpo, schema: [faqLd(HOME_FAQ)] });
+    descricao: 'Captação de clientes, análise de crédito e cobrança executadas pela Avantte, com consultoria e a AVA, nossa inteligência artificial.', corpo, schema: [faqLd(HOME_FAQ)] });
 }
 
 function consultoria() {
@@ -339,6 +339,8 @@ export function rotasGrupo(app) {
   const r = express.Router();
   const html = (fn) => (_req, res) => res.type('html').set('cache-control', 'public, max-age=600').send(fn());
   r.use('/g/f', express.static(FOTOS_DIR, { maxAge: '30d', immutable: true, fallthrough: false }));
+  // Recrutamento saiu do portfólio (nov/2026): o endereço antigo leva para a lista de serviços.
+  r.get('/servicos/recrutamento-e-selecao', (_req, res) => res.redirect(301, '/servicos'));
   r.get('/g/site.css', (_req, res) => res.type('text/css').set('cache-control', 'public, max-age=86400').send(CSS));
   r.get('/g/og.png', (_req, res) => res.set('cache-control', 'public, max-age=86400').sendFile(path.resolve('public/brand/grupo-og.png')));
   const arq = (nome, tipo) => (_req, res) => res.type(tipo).set('cache-control', 'public, max-age=604800').sendFile(path.resolve(`public/brand/${nome}`));
