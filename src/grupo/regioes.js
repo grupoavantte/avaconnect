@@ -1,4 +1,4 @@
-// Landing pages regionais. Atendimento online em todo o Brasil e reuniões presenciais em São Paulo.
+// Landing pages regionais. Atendimento online em todo o Brasil; o endereço da sede não é divulgado.
 // O texto fala do perfil econômico da região em termos gerais e não inventa endereço local.
 
 const comum = (cidade) => [
@@ -9,7 +9,7 @@ const comum = (cidade) => [
 
 export const REGIOES = [
   { slug: 'sao-paulo', cidade: 'São Paulo', uf: 'SP', perfil: 'A maior concentração de empresas de serviços, comércio e indústria do país, com concorrência alta e cliente que espera resposta imediata.',
-    foco: 'Nosso escritório fica na Av. Brigadeiro Faria Lima, o que permite reuniões presenciais com empresas da capital e da Grande São Paulo.' },
+    foco: 'A base do Grupo Avantte fica na capital, o que facilita reuniões presenciais agendadas com empresas da cidade e da Grande São Paulo.' },
   { slug: 'campinas', cidade: 'Campinas', uf: 'SP', perfil: 'Polo de tecnologia e indústria do interior paulista, com muitas empresas de médio porte em crescimento.',
     foco: 'Indústrias e empresas de serviços da região usam a consultoria para organizar a gestão e a IA para atender e vender mais.' },
   { slug: 'ribeirao-preto', cidade: 'Ribeirão Preto', uf: 'SP', perfil: 'Centro de comércio, saúde e serviços ligado ao agronegócio do interior paulista.',
@@ -37,6 +37,6 @@ export const REGIOES = [
   dores: ['Gestão que não acompanhou o crescimento', 'Atendimento que não dá conta das mensagens', 'Equipe ocupada com tarefas repetitivas'],
   passos: comum(r.cidade),
   p: ['consultoria', 'talk', 'manager', 'ponto'],
-  faq: [[`Vocês atendem empresas de ${r.cidade}?`, `Sim. O atendimento é online para todo o Brasil${r.slug === 'sao-paulo' ? ', com reuniões presenciais no nosso escritório' : ', com visitas programadas quando a implantação pede'}.`],
+  faq: [[`Vocês atendem empresas de ${r.cidade}?`, `Sim. O atendimento é online para todo o Brasil${r.slug === 'sao-paulo' ? ', com reuniões presenciais agendadas' : ', com visitas programadas quando a implantação pede'}.`],
     ['O AVA Ponto precisa de instalação?', 'Sim, o totem de reconhecimento facial é instalado na empresa; combinamos a entrega e a configuração.']],
 }));

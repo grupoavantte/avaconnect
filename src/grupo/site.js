@@ -18,7 +18,7 @@ const BASE = () => (process.env.GRUPO_URL || 'https://grupoavantte.com.br').repl
 const AVA = 'https://avaconnect.com.br';
 const ATUALIZADO = new Date().toISOString().slice(0, 10);
 const EMPRESA = { legal: 'AVANTTE ASSESSORIA EMPRESARIAL LTDA', cnpj: '62.699.610/0001-82', email: 'contato@grupoavantte.com.br',
-  rua: 'Av. Brigadeiro Faria Lima, 1811, sala 1119', bairro: 'Jardim Paulistano', cidade: 'São Paulo', uf: 'SP', cep: '01452-001' };
+  cidade: 'São Paulo', uf: 'SP' }; // endereço da sede não é divulgado no site do grupo
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const ld = (o) => `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', ...o }).replace(/</g, '\\u003c')}</script>`;
@@ -28,7 +28,7 @@ export const FAMILIAS = [
   { id: 'setores', titulo: 'Setores', h1: 'Consultoria e IA por setor', desc: 'Como a consultoria e a tecnologia AVA ajudam cada tipo de empresa.', itens: SETORES },
   { id: 'desafios', titulo: 'Desafios', h1: 'Desafios que resolvemos', desc: 'Os problemas mais comuns de quem dirige uma PME e como resolver cada um.', itens: DESAFIOS },
   { id: 'solucoes', titulo: 'Soluções', h1: 'Soluções e comparativos', desc: 'Produtos AVA, consultoria de implantação e comparativos para decidir com clareza.', itens: SOLUCOES },
-  { id: 'regioes', titulo: 'Regiões', h1: 'Onde atendemos', desc: 'Atendimento online em todo o Brasil e reuniões presenciais em São Paulo.', itens: REGIOES },
+  { id: 'regioes', titulo: 'Regiões', h1: 'Onde atendemos', desc: 'Atendimento online em todo o Brasil, com reuniões presenciais agendadas quando a implantação pede.', itens: REGIOES },
 ];
 
 const PRODUTOS = {
@@ -46,7 +46,7 @@ const LOGO = '<svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"
 
 const ORG = () => ({ '@type': 'Organization', '@id': `${BASE()}/#org`, name: 'Grupo Avantte', legalName: EMPRESA.legal, url: BASE(), email: EMPRESA.email,
   logo: `${AVA}/brand/favicon.png`, taxID: EMPRESA.cnpj,
-  address: { '@type': 'PostalAddress', streetAddress: EMPRESA.rua, addressLocality: EMPRESA.cidade, addressRegion: EMPRESA.uf, postalCode: EMPRESA.cep, addressCountry: 'BR' },
+  address: { '@type': 'PostalAddress', addressLocality: EMPRESA.cidade, addressRegion: EMPRESA.uf, addressCountry: 'BR' },
   sameAs: ['https://www.instagram.com/grupoavantte/', AVA],
   subOrganization: { '@type': 'Organization', name: 'AVA Connect', url: AVA, description: 'Divisão de tecnologia do Grupo Avantte' } });
 
@@ -83,7 +83,7 @@ function rodape() {
   return `<footer><div class="fcols">
 <div><h4>Grupo Avantte</h4><a href="/consultoria">Avantte Consultoria</a><a href="/ava-connect">AVA Connect</a><a href="/diagnostico">Diagnóstico</a><a href="/sobre">Sobre</a><a href="/contato">Contato</a><a href="${AVA}/privacidade">Privacidade</a></div>
 ${col(FAMILIAS[0], 8)}${col(FAMILIAS[1], 8)}${col(FAMILIAS[2], 8)}${col(FAMILIAS[3], 10)}</div>
-<div class="legal"><span>${EMPRESA.legal} · CNPJ ${EMPRESA.cnpj}<br>${EMPRESA.rua} · ${EMPRESA.bairro} · ${EMPRESA.cidade}, ${EMPRESA.uf}</span><span><a href="mailto:${EMPRESA.email}" style="color:#C9D2E0">${EMPRESA.email}</a> · <a href="https://www.instagram.com/grupoavantte/" style="color:#C9D2E0">Instagram</a></span></div></footer>`;
+<div class="legal"><span>${EMPRESA.legal} · CNPJ ${EMPRESA.cnpj}<br>${EMPRESA.cidade}, ${EMPRESA.uf} · atendimento online em todo o Brasil</span><span><a href="mailto:${EMPRESA.email}" style="color:#C9D2E0">${EMPRESA.email}</a> · <a href="https://www.instagram.com/grupoavantte/" style="color:#C9D2E0">Instagram</a></span></div></footer>`;
 }
 
 // ---------- formulário de lead ----------
@@ -163,7 +163,7 @@ function indice(fam) {
 // ---------- páginas principais ----------
 const HOME_FAQ = [['Preciso contratar as duas divisões?', 'Não. Você pode contratar só a consultoria, só um produto AVA ou os dois. Juntas, a implantação fica mais rápida.'],
   ['O diagnóstico é gratuito?', 'A nota geral é gratuita. O relatório completo, com cada ponto de melhoria e a ordem de prioridade, custa R$ 297.'],
-  ['Atendem empresas de todo o Brasil?', 'Sim. O atendimento é online para todo o país, com reuniões presenciais no nosso escritório em São Paulo.'],
+  ['Atendem empresas de todo o Brasil?', 'Sim. O atendimento é online para todo o país, com reuniões presenciais agendadas quando o projeto pede.'],
   ['A consultoria só trabalha com os produtos AVA?', 'Não. Implantamos tecnologia e IA também com os sistemas que a empresa já usa.']];
 
 function home() {
@@ -230,7 +230,7 @@ function diagnostico() {
 function sobre() {
   const corpo = `<div class="top"><div class="hero" style="padding-bottom:56px"><div><div class="eyebrow">Sobre o grupo</div><h1>Um grupo que une quem pensa a gestão <em>e quem constrói a tecnologia.</em></h1>
 <p class="lead">A Avantte nasceu dentro da operação de empresas reais e viu de perto o que trava uma PME: gente demais fazendo trabalho repetitivo e sistemas que não conversam. Por isso o Grupo Avantte tem duas divisões: a Avantte Consultoria, que organiza a gestão e implanta tecnologia e IA na operação, e a AVA Connect, que desenvolve a nossa tecnologia própria.</p></div></div></div>
-<section class="sec"><div class="split"><div class="card"><h3>Endereço</h3><p>${EMPRESA.rua}<br>${EMPRESA.bairro} · ${EMPRESA.cidade}, ${EMPRESA.uf} · CEP ${EMPRESA.cep}</p></div><div class="card"><h3>Empresa</h3><p>${EMPRESA.legal}<br>CNPJ ${EMPRESA.cnpj}<br><a href="mailto:${EMPRESA.email}">${EMPRESA.email}</a></p></div></div></section>${cta()}`;
+<section class="sec"><div class="split"><div class="card"><h3>Atendimento</h3><p>Online em todo o Brasil, com base em ${EMPRESA.cidade}, ${EMPRESA.uf}. Reuniões presenciais agendadas quando a implantação pede.</p></div><div class="card"><h3>Empresa</h3><p>${EMPRESA.legal}<br>CNPJ ${EMPRESA.cnpj}<br><a href="mailto:${EMPRESA.email}">${EMPRESA.email}</a></p></div></div></section>${cta()}`;
   return pagina({ rota: '/sobre', titulo: 'Sobre o Grupo Avantte | Consultoria e tecnologia', descricao: 'O Grupo Avantte reúne a Avantte Consultoria e a AVA Connect, divisão de tecnologia com inteligência artificial própria.', corpo, schema: [crumbLd([['Início', '/'], ['Sobre', '/sobre']])] });
 }
 
@@ -257,7 +257,7 @@ const prioridade = (r) => (r === '/' ? '1.0' : ['/consultoria', '/ava-connect', 
 const sitemap = () => `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${rotasIndexaveis().map((r) =>
   `  <url><loc>${BASE()}${r}</loc><lastmod>${ATUALIZADO}</lastmod><changefreq>${r === '/' ? 'weekly' : 'monthly'}</changefreq><priority>${prioridade(r)}</priority></url>`).join('\n')}\n</urlset>\n`;
 const robots = () => `User-agent: *\nAllow: /\nDisallow: /obrigado\nDisallow: /f/\n\nSitemap: ${BASE()}/sitemap.xml\n`;
-const llms = () => `# Grupo Avantte\n\n> Grupo brasileiro com duas divisões: Avantte Consultoria (consultoria e assessoria empresarial, implantação de tecnologia e IA na operação de PMEs) e AVA Connect (divisão de tecnologia: AVA Talk, AVA Manager e AVA Ponto).\n\n## Principais páginas\n- [Consultoria](${BASE()}/consultoria)\n- [AVA Connect](${BASE()}/ava-connect)\n- [Diagnóstico com IA](${BASE()}/diagnostico): nota geral grátis; relatório completo por R$ 297\n${FAMILIAS.map((f) => `\n## ${f.titulo}\n${f.itens.map((i) => `- [${i.nome}](${BASE()}/${f.id}/${i.slug}): ${i.h1}`).join('\n')}`).join('\n')}\n\n## Contato\n${EMPRESA.email} · ${EMPRESA.rua}, ${EMPRESA.cidade}/${EMPRESA.uf}\n`;
+const llms = () => `# Grupo Avantte\n\n> Grupo brasileiro com duas divisões: Avantte Consultoria (consultoria e assessoria empresarial, implantação de tecnologia e IA na operação de PMEs) e AVA Connect (divisão de tecnologia: AVA Talk, AVA Manager e AVA Ponto).\n\n## Principais páginas\n- [Consultoria](${BASE()}/consultoria)\n- [AVA Connect](${BASE()}/ava-connect)\n- [Diagnóstico com IA](${BASE()}/diagnostico): nota geral grátis; relatório completo por R$ 297\n${FAMILIAS.map((f) => `\n## ${f.titulo}\n${f.itens.map((i) => `- [${i.nome}](${BASE()}/${f.id}/${i.slug}): ${i.h1}`).join('\n')}`).join('\n')}\n\n## Contato\n${EMPRESA.email} · ${EMPRESA.cidade}/${EMPRESA.uf}\n`;
 
 // ---------- roteador por domínio ----------
 export function rotasGrupo(app) {
