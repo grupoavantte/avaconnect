@@ -2,7 +2,9 @@
 // Cada página tem texto próprio (dores, como ajudamos e perguntas), para não virar página repetida aos olhos do Google.
 // p = produtos/divisões em destaque: talk, manager, ponto, consultoria.
 
-export const SETORES = [
+import { MAIS } from './setores-mais.js';
+
+const PRIMEIROS = [
   { slug: 'industria', nome: 'Indústria', t: 'Consultoria e IA para indústrias | Grupo Avantte',
     h1: 'Gestão e inteligência artificial para a indústria',
     sub: 'Custos, produção, carteira de clientes e equipe de chão de fábrica sob controle, com consultoria que entende a operação e IA que trabalha 24 horas.',
@@ -123,3 +125,5 @@ export const SETORES = [
     p: ['consultoria', 'talk', 'ponto', 'manager'],
     faq: [['Funciona com internet limitada no campo?', 'O atendimento roda na nuvem; o totem precisa de conexão no ponto de instalação.'], ['Atendem cooperativas?', 'Sim, a consultoria adapta processos à estrutura de cada cooperativa.']] },
 ];
+
+export const SETORES = [...PRIMEIROS, ...MAIS];
