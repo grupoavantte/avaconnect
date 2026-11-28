@@ -1,0 +1,74 @@
+// Estilos do site do Grupo Avantte (servidos em /g/site.css com cache).
+export const CSS = `
+*{box-sizing:border-box}
+body{margin:0;font-family:Inter,system-ui,-apple-system,sans-serif;color:#0E1B2E;background:#F5F3EE;line-height:1.55;-webkit-font-smoothing:antialiased}
+a{color:#077468}a:hover{color:#0E1B2E}
+img{max-width:100%}
+h1,h2,h3{font-family:Sora,Inter,sans-serif;letter-spacing:-.02em;line-height:1.12;margin:0}
+.w{max-width:1200px;margin:0 auto;padding:0 24px}
+.top{background:#0E1B2E;color:#fff}
+.nav{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;padding:18px 24px;max-width:1200px;margin:0 auto}
+.logo{display:flex;align-items:center;gap:10px;color:#fff;text-decoration:none;font-family:Sora,sans-serif;font-weight:700;font-size:22px}
+.links{display:flex;flex-wrap:wrap;align-items:center;gap:22px;font-size:15px;font-weight:500}
+.links a{color:#C9D2E0;text-decoration:none}.links a:hover{color:#fff}
+.btn{display:inline-block;background:#12D8C4;color:#0E1B2E!important;text-decoration:none;font-weight:700;padding:14px 22px;border-radius:12px;border:0;font-size:16px;cursor:pointer;font-family:inherit}
+.btn:hover{background:#3BE3D2}
+.btn-line{display:inline-block;border:1.5px solid #3A4B66;color:#fff!important;text-decoration:none;font-weight:600;padding:13px 22px;border-radius:12px}
+.btn-navy{background:#0E1B2E;color:#fff!important}.btn-navy:hover{background:#1D2F4A}
+.hero{display:flex;flex-wrap:wrap;gap:48px;align-items:center;padding:48px 24px 80px;max-width:1200px;margin:0 auto}
+.hero>div{flex:1 1 440px;min-width:0}
+.eyebrow{font-size:13px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#077468;margin-bottom:12px}
+.top .eyebrow{color:#12D8C4}
+.hero h1{font-size:clamp(34px,5vw,58px);font-weight:800}
+.hero h1 em{font-style:normal;color:#12D8C4}
+.lead{font-size:19px;color:#C9D2E0;margin:20px 0 28px;max-width:600px}
+.ctas{display:flex;flex-wrap:wrap;gap:12px}
+.note{font-size:14px;color:#93A0B8;margin-top:14px}
+.strip{border-top:1px solid #22344F}.strip p{max-width:1200px;margin:0 auto;padding:16px 24px;font-size:14px;color:#93A0B8}
+.sec{max-width:1200px;margin:0 auto;padding:72px 24px 0}
+.sec h2{font-size:clamp(28px,3.4vw,42px);font-weight:800;max-width:780px;margin-bottom:28px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px}
+.card{background:#fff;border-radius:20px;padding:28px}
+.card h3{font-size:21px;margin-bottom:8px}
+.card p{margin:0;color:#46546B}
+.dark{background:#0E1B2E;color:#fff}.dark p{color:#C9D2E0}
+.num{font-family:Sora,sans-serif;font-weight:800;font-size:40px;color:#12D8C4;line-height:1;margin-bottom:12px}
+.dor{display:flex;gap:12px;align-items:flex-start;background:#fff;border-radius:16px;padding:20px;font-weight:600}
+.dor svg{flex:none;margin-top:3px}
+.prod{display:flex;gap:14px;align-items:center;background:#fff;border-radius:16px;padding:18px;text-decoration:none;color:#0E1B2E}
+.prod:hover{outline:2px solid #12D8C4}
+.prod b{font-family:Sora,sans-serif;font-size:18px;display:block}.prod span{font-size:14px;color:#5A6578}
+.split{display:flex;flex-wrap:wrap;gap:20px}.split>*{flex:1 1 440px;min-width:0}
+.big{border-radius:28px;padding:40px;text-decoration:none;display:flex;flex-direction:column;gap:14px}
+.big h3{font-size:28px}
+details{background:#fff;border-radius:14px;padding:18px 22px;margin-bottom:10px}
+summary{cursor:pointer;font-weight:700;font-size:17px}
+details p{margin:10px 0 0;color:#46546B}
+.form{background:#fff;color:#0E1B2E;border-radius:22px;padding:28px;display:flex;flex-direction:column;gap:12px;box-shadow:0 18px 40px rgba(14,27,46,.18)}
+.form h2,.form h3{font-size:22px;margin:0}
+.form label{font-size:14px;font-weight:600;display:flex;flex-direction:column;gap:6px}
+.form input,.form select,.form textarea{font:inherit;font-size:16px;font-weight:400;padding:12px 14px;border:1px solid #D9D4C8;border-radius:10px;background:#FBFAF7;color:#0E1B2E;width:100%}
+.form textarea{min-height:84px;resize:vertical}
+.form .ok{display:flex;gap:10px;align-items:flex-start;font-weight:400;font-size:13px;color:#46546B;flex-direction:row}
+.form .ok input{width:auto;margin-top:3px}
+.form .msg{font-size:14px;min-height:20px}.form .msg.erro{color:#B3261E}
+.hp{position:absolute;left:-9999px}
+.crumbs{font-size:14px;color:#93A0B8;padding:20px 24px 0;max-width:1200px;margin:0 auto}
+.crumbs a{color:#C9D2E0}
+.tags{display:flex;flex-wrap:wrap;gap:8px}
+.tags a{background:#fff;border:1px solid #E2DED4;border-radius:999px;padding:8px 14px;font-size:14px;font-weight:600;text-decoration:none;color:#0E1B2E}
+.tags a:hover{border-color:#12D8C4}
+.cta{background:#0E1B2E;color:#fff;border-radius:28px;padding:48px;margin:72px auto 0;max-width:1152px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:24px}
+.cta h2{font-size:clamp(26px,3vw,38px);max-width:680px}
+footer{background:#0E1B2E;color:#93A0B8;margin-top:88px;font-size:14px}
+.fcols{max-width:1200px;margin:0 auto;padding:56px 24px 24px;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:28px}
+.fcols h4{color:#fff;font-family:Sora,sans-serif;font-size:15px;margin:0 0 10px}
+.fcols a{color:#C9D2E0;text-decoration:none;display:block;padding:3px 0}.fcols a:hover{color:#12D8C4}
+.legal{max-width:1200px;margin:0 auto;padding:20px 24px 40px;border-top:1px solid #22344F;display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.chips a{color:#fff;border:1.5px solid #12D8C4;border-radius:999px;padding:9px 14px;font-size:14px;font-weight:600;text-decoration:none}
+.chips a:hover{background:#12D8C4;color:#0E1B2E}
+.chat{background:#16263D;border:1px solid #2A3B57;border-radius:22px;padding:22px;max-width:470px}
+.bubble{background:#22344F;border-radius:4px 16px 16px 16px;padding:12px 14px;font-size:15px}
+@media (max-width:640px){.nav{padding:14px 16px}.links{width:100%;flex-wrap:nowrap;overflow-x:auto;gap:16px;font-size:14px;padding-bottom:4px}.links a{white-space:nowrap}.links .btn{padding:10px 14px;font-size:14px}.hero{padding-top:24px}.cta{padding:32px;margin:56px 16px 0}.big{padding:28px}}
+`;

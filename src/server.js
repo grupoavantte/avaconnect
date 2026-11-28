@@ -5,6 +5,7 @@ import express from 'express';
 import path from 'node:path';
 import fs from 'node:fs';
 import { comPixel } from './pixel.js';
+import { rotasGrupo } from './grupo/site.js';
 import crypto from 'node:crypto';
 import { db, newToken, getUsage, currentMonth, publicTenant } from './db.js';
 import { PLANS, getPlan , MESES_PAGOS_ANUAL, cicloValido, GARANTIA_DIAS } from './plans.js';
@@ -45,6 +46,7 @@ app.get('/brand/:file', (req, res, next) => {
   res.type(req.params.file.split('.').pop()).set('cache-control', 'public, max-age=86400').send(Buffer.from(data, 'base64'));
 });
 // Site público na raiz; login em /entrar; painel em /app.
+rotasGrupo(app);     // grupoavantte.com.br: site do Grupo Avantte (decidido pelo domínio)
 rotasSeo(app);       // / (site com dados estruturados), /robots.txt, /sitemap.xml, /llms.txt
 rotasCanais(app);    // /w/TOKEN.js (chat no site), /f/TOKEN (formulários), /inbound/email/TOKEN
 rotasArquivos(app);  // /a/TOKEN/nome — arquivos da biblioteca (fotos, PDFs, vídeos) enviados pela IA
