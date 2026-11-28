@@ -5,6 +5,7 @@
 // SEO: título e descrição únicos, canonical, Open Graph, dados estruturados, sitemap, robots e llms.txt.
 import express from 'express';
 import path from 'node:path';
+import fs from 'node:fs';
 import { CSS } from './css.js';
 import { SETORES } from './setores.js';
 import { DESAFIOS } from './desafios.js';
@@ -141,6 +142,7 @@ function landing(fam, item) {
 <div class="hero"><div><div class="eyebrow">${esc(fam.titulo)} · Grupo Avantte</div><h1>${esc(item.h1)}</h1><p class="lead">${esc(item.sub)}</p>
 <div class="ctas"><a class="btn" href="#contato">Falar com um especialista</a><a class="btn-line" href="/diagnostico">Fazer o diagnóstico</a></div></div>
 <div id="contato">${formulario({ origem: `${fam.id}/${item.slug}`, titulo: 'Conte o seu caso', mensagem: '' })}</div></div></div>
+${fotoBand(`${fam.id}-${item.slug}`, `${item.nome}: empresário com a operação organizada`)}
 <section class="sec"><h2>Isso acontece na sua empresa?</h2><div class="grid">${item.dores.map((d) => `<div class="dor">${CHECK}<span>${esc(d)}</span></div>`).join('')}</div></section>
 <section class="sec"><h2>Como o Grupo Avantte resolve</h2>${cards(item.passos)}</section>
 <section class="sec"><h2>O que entra em ação</h2>${produtos(item.p)}</section>
@@ -160,6 +162,18 @@ function indice(fam) {
     schema: [crumbLd([['Início', '/'], [fam.titulo, `/${fam.id}`]]), { '@type': 'ItemList', itemListElement: fam.itens.map((i, n) => ({ '@type': 'ListItem', position: n + 1, url: `${BASE()}/${fam.id}/${i.slug}`, name: i.nome })) }] });
 }
 
+
+// ---------- fotos ----------
+// Fotos ilustrativas em public/grupo-fotos/<nome>.webp (com .jpg de reserva). Só aparecem se o arquivo existir.
+const FOTOS_DIR = path.resolve('public/grupo-fotos');
+const temFoto = (nome) => fs.existsSync(path.join(FOTOS_DIR, `${nome}.webp`)) || fs.existsSync(path.join(FOTOS_DIR, `${nome}.jpg`));
+const fotoSrc = (nome) => (fs.existsSync(path.join(FOTOS_DIR, `${nome}.webp`)) ? `/g/f/${nome}.webp` : `/g/f/${nome}.jpg`);
+function foto(nome, alt, { cls = 'foto', eager = false } = {}) {
+  if (!temFoto(nome)) return '';
+  return `<figure class="${cls}"><img src="${fotoSrc(nome)}" alt="${esc(alt)}" width="1376" height="768" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async"></figure>`;
+}
+const fotoBand = (nome, alt, extra = '') => { const f = foto(nome, alt, { eager: true }); return f ? `<div class="foto-band${extra}">${f}</div>` : ''; };
+
 // ---------- páginas principais ----------
 const HOME_FAQ = [['Preciso contratar as duas divisões?', 'Não. Você pode contratar só a consultoria, só um produto AVA ou os dois. Juntas, a implantação fica mais rápida.'],
   ['O diagnóstico é gratuito?', 'A nota geral é gratuita. O relatório completo, com cada ponto de melhoria e a ordem de prioridade, custa R$ 297.'],
@@ -174,9 +188,10 @@ function home() {
 <div><div class="chat"><div style="font-weight:700;margin-bottom:12px">AVA · <span style="color:#12D8C4;font-weight:500">online</span></div><div class="bubble">Oi! Sou a AVA, a IA do Grupo Avantte. O que mais toma o tempo da sua empresa hoje?</div>
 <div class="chips"><a href="/desafios/perder-clientes-no-whatsapp">Atender clientes</a><a href="/desafios/vendas-dependem-do-dono">Vender mais</a><a href="/desafios/fluxo-de-caixa-desorganizado">Organizar o caixa</a><a href="/desafios/controle-de-ponto-e-horas-extras">Controlar o ponto</a><a href="/solucoes/consultoria-para-implantar-ia">Usar IA na operação</a></div></div></div></div>
 <div class="strip"><p>Este site é atendido pela AVA, a mesma inteligência artificial que colocamos para trabalhar na sua empresa.</p></div></div>
+${fotoBand('home-hero', 'Empresária acompanhando o atendimento aos clientes pelo celular', ' solta')}
 <section class="sec" id="divisoes"><div class="eyebrow">Um grupo, duas divisões</div><h2>Quem pensa a gestão e quem constrói a tecnologia trabalhando juntos.</h2>
-<div class="split"><a class="big card" href="/consultoria" style="color:#0E1B2E">${PRODUTOS.consultoria.svg}<h3>Avantte Consultoria e Assessoria</h3><p>Organizamos gestão, vendas, finanças e processos, e implantamos tecnologia e IA na operação, com a AVA ou com os sistemas que a empresa já usa.</p><b style="color:#077468">Conhecer a consultoria →</b></a>
-<a class="big dark" href="/ava-connect" style="color:#fff">${PRODUTOS.talk.svg}<h3>AVA Connect</h3><p>A divisão de tecnologia do grupo. Desenvolve a AVA, inteligência artificial própria, e os produtos AVA Talk, AVA Manager e AVA Ponto.</p><b style="color:#12D8C4">Conhecer a AVA Connect →</b></a></div></section>
+<div class="split"><a class="big card" href="/consultoria" style="color:#0E1B2E">${foto('home-consultoria', 'Empresário e consultor revisando indicadores em reunião', { cls: 'foto foto-card' })}${PRODUTOS.consultoria.svg}<h3>Avantte Consultoria e Assessoria</h3><p>Organizamos gestão, vendas, finanças e processos, e implantamos tecnologia e IA na operação, com a AVA ou com os sistemas que a empresa já usa.</p><b style="color:#077468">Conhecer a consultoria →</b></a>
+<a class="big dark" href="/ava-connect" style="color:#fff">${foto('home-ava', 'Empresária acompanhando a IA atender clientes no computador', { cls: 'foto foto-card' })}${PRODUTOS.talk.svg}<h3>AVA Connect</h3><p>A divisão de tecnologia do grupo. Desenvolve a AVA, inteligência artificial própria, e os produtos AVA Talk, AVA Manager e AVA Ponto.</p><b style="color:#12D8C4">Conhecer a AVA Connect →</b></a></div></section>
 <section class="sec"><div class="eyebrow">AVA Connect · Produtos</div><h2>Três produtos. Uma IA que conhece a sua empresa inteira.</h2>${produtos(['talk', 'manager', 'ponto'])}</section>
 <section class="sec"><div class="eyebrow">Como começar</div><h2>Do diagnóstico à IA trabalhando na operação.</h2>${cards([['Diagnóstico com IA', 'A AVA avalia 10 dimensões da empresa. Nota grátis; relatório completo por R$ 297.'], ['Plano e implantação', 'Nossos consultores transformam o diagnóstico em plano e implantam a tecnologia com você.'], ['IA trabalhando 24h', 'A empresa passa a atender, vender e se organizar sem depender de mais contratações.']])}</section>
 <section class="sec"><div class="eyebrow">Setores</div><h2>Para quem já passou do improviso.</h2><div class="tags">${SETORES.map((s) => `<a href="/setores/${s.slug}">${esc(s.nome)}</a>`).join('')}</div></section>
@@ -193,6 +208,7 @@ function consultoria() {
   const corpo = `<div class="top"><div class="hero"><div><div class="eyebrow">Avantte Consultoria e Assessoria</div><h1>Gestão organizada e <em>tecnologia funcionando na operação.</em></h1>
 <p class="lead">Assessoria para a empresa que cresceu mais rápido que os processos: organizamos gestão, vendas e finanças, definimos o que automatizar, implantamos tecnologia e IA e treinamos a equipe.</p>
 <div class="ctas"><a class="btn" href="/diagnostico">Começar pelo diagnóstico</a></div></div><div>${formulario({ origem: 'consultoria', titulo: 'Fale com um consultor' })}</div></div></div>
+${fotoBand('consultoria', 'Consultor explicando um processo para a equipe de uma empresa')}
 <section class="sec"><h2>O que fazemos</h2><div class="grid">${servicos.map(([t, d]) => `<div class="card"><h3>${t}</h3><p>${d}</p></div>`).join('')}</div></section>
 <section class="sec"><h2>Como trabalhamos</h2>${cards([['Diagnóstico', 'A AVA avalia 10 dimensões; o relatório mostra o que corrigir primeiro.'], ['Plano de ação', 'Prioridades, responsáveis e indicadores, com acompanhamento mensal.'], ['Implantação', 'Processos ajustados e tecnologia funcionando na rotina.']])}</section>
 <section class="sec"><h2 style="font-size:24px">Desafios que resolvemos</h2><div class="tags">${DESAFIOS.map((d) => `<a href="/desafios/${d.slug}">${esc(d.nome)}</a>`).join('')}</div></section>
@@ -204,7 +220,7 @@ function consultoria() {
 function avaConnect() {
   const corpo = `<div class="top"><div class="hero"><div><div class="eyebrow">AVA Connect · Divisão de tecnologia</div><h1>Inteligência artificial que <em>trabalha pela sua empresa.</em></h1>
 <p class="lead">A AVA Connect desenvolve a AVA, nossa IA própria, e os produtos que colocam essa inteligência para atender, vender, gerenciar e controlar o ponto 24 horas.</p>
-<div class="ctas"><a class="btn" href="${AVA}">Ir para o site da AVA Connect</a><a class="btn-line" href="/diagnostico">Fazer o diagnóstico</a></div></div></div></div>
+<div class="ctas"><a class="btn" href="${AVA}">Ir para o site da AVA Connect</a><a class="btn-line" href="/diagnostico">Fazer o diagnóstico</a></div></div>${foto('ava-connect', 'Empresário analisando um painel de gestão com especialista de tecnologia', { cls: 'foto foto-hero', eager: true })}</div></div>
 <section class="sec"><h2>Produtos</h2>${produtos(['talk', 'manager', 'ponto'])}</section>
 <section class="sec"><h2>Um cérebro só, em vez de dez sistemas que não conversam.</h2><div class="grid">
 <div class="card"><h3>Dados unificados</h3><p>Clientes, vendas, estoque e equipe no mesmo lugar.</p></div><div class="card"><h3>Agentes de IA</h3><p>Cada departamento com um agente que executa, não só sugere.</p></div>
@@ -221,6 +237,7 @@ function diagnostico() {
 <p class="lead">A AVA avalia 10 dimensões da empresa em uma conversa de cerca de 5 minutos. A nota geral sai na hora e de graça. O relatório completo, com cada ponto encontrado e a ordem certa para corrigir, custa R$ 297.</p>
 <div class="tags">${['Estratégia', 'Vendas', 'Marketing', 'Atendimento', 'Financeiro', 'Precificação', 'Processos', 'Pessoas', 'Tecnologia', 'Sucessão'].map((d) => `<a href="#diag" style="pointer-events:none">${d}</a>`).join('')}</div></div>
 <div id="diag">${formulario({ origem: 'diagnostico', titulo: 'Começar o diagnóstico', botao: 'Começar pelo WhatsApp', mensagem: 'Quero fazer o diagnóstico da minha empresa.', extra: setorSel })}</div></div></div>
+${fotoBand('diagnostico', 'Empresário fazendo o diagnóstico da empresa pelo celular')}
 <section class="sec"><h2>Como funciona</h2>${cards([['Conversa com a AVA', 'Perguntas objetivas pelo WhatsApp, no seu ritmo.'], ['Nota geral grátis', 'Resultado imediato, com a situação da empresa em cada área.'], ['Relatório completo', 'Os pontos encontrados, a prioridade e uma conversa com especialista.']])}</section>
 <section class="sec" style="max-width:860px"><h2>Perguntas frequentes</h2>${faqHtml(faq)}</section>`;
   return pagina({ rota: '/diagnostico', titulo: 'Diagnóstico empresarial com IA: nota grátis | Grupo Avantte', descricao: 'Avalie 10 dimensões da sua empresa conversando com a AVA. Nota geral grátis em cerca de 5 minutos; relatório completo por R$ 297.',
@@ -229,7 +246,7 @@ function diagnostico() {
 
 function sobre() {
   const corpo = `<div class="top"><div class="hero" style="padding-bottom:56px"><div><div class="eyebrow">Sobre o grupo</div><h1>Um grupo que une quem pensa a gestão <em>e quem constrói a tecnologia.</em></h1>
-<p class="lead">A Avantte nasceu dentro da operação de empresas reais e viu de perto o que trava uma PME: gente demais fazendo trabalho repetitivo e sistemas que não conversam. Por isso o Grupo Avantte tem duas divisões: a Avantte Consultoria, que organiza a gestão e implanta tecnologia e IA na operação, e a AVA Connect, que desenvolve a nossa tecnologia própria.</p></div></div></div>
+<p class="lead">A Avantte nasceu dentro da operação de empresas reais e viu de perto o que trava uma PME: gente demais fazendo trabalho repetitivo e sistemas que não conversam. Por isso o Grupo Avantte tem duas divisões: a Avantte Consultoria, que organiza a gestão e implanta tecnologia e IA na operação, e a AVA Connect, que desenvolve a nossa tecnologia própria.</p></div>${foto('sobre', 'Sala de reunião com vista para São Paulo', { cls: 'foto foto-hero', eager: true })}</div></div>
 <section class="sec"><div class="split"><div class="card"><h3>Endereço</h3><p>${EMPRESA.rua}<br>${EMPRESA.bairro} · ${EMPRESA.cidade}, ${EMPRESA.uf} · CEP ${EMPRESA.cep}<br>Reuniões presenciais com agendamento.</p></div><div class="card"><h3>Empresa</h3><p>${EMPRESA.legal}<br>CNPJ ${EMPRESA.cnpj}<br><a href="mailto:${EMPRESA.email}">${EMPRESA.email}</a></p></div></div></section>${cta()}`;
   return pagina({ rota: '/sobre', titulo: 'Sobre o Grupo Avantte | Consultoria e tecnologia', descricao: 'O Grupo Avantte reúne a Avantte Consultoria e a AVA Connect, divisão de tecnologia com inteligência artificial própria.', corpo, schema: [crumbLd([['Início', '/'], ['Sobre', '/sobre']])] });
 }
@@ -263,6 +280,7 @@ const llms = () => `# Grupo Avantte\n\n> Grupo brasileiro com duas divisões: Av
 export function rotasGrupo(app) {
   const r = express.Router();
   const html = (fn) => (_req, res) => res.type('html').set('cache-control', 'public, max-age=600').send(fn());
+  r.use('/g/f', express.static(FOTOS_DIR, { maxAge: '30d', immutable: true, fallthrough: false }));
   r.get('/g/site.css', (_req, res) => res.type('text/css').set('cache-control', 'public, max-age=86400').send(CSS));
   r.get('/g/og.png', (_req, res) => res.set('cache-control', 'public, max-age=86400').sendFile(path.resolve('public/brand/grupo-og.png')));
   const arq = (nome, tipo) => (_req, res) => res.type(tipo).set('cache-control', 'public, max-age=604800').sendFile(path.resolve(`public/brand/${nome}`));

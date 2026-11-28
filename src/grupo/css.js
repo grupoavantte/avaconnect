@@ -70,5 +70,6 @@ footer{background:#0E1B2E;color:#93A0B8;margin-top:88px;font-size:14px}
 .chips a:hover{background:#12D8C4;color:#0E1B2E}
 .chat{background:#16263D;border:1px solid #2A3B57;border-radius:22px;padding:22px;max-width:470px}
 .bubble{background:#22344F;border-radius:4px 16px 16px 16px;padding:12px 14px;font-size:15px}
+.foto{margin:0;border-radius:24px;overflow:hidden;background:#E6ECF2;aspect-ratio:1376/768}.foto img{display:block;width:100%;height:100%;object-fit:cover}.foto-band{max-width:1200px;margin:-48px auto 0;padding:0 24px;position:relative}.foto-band .foto{box-shadow:0 24px 60px rgba(14,27,46,.18);aspect-ratio:21/9}.foto-band.solta{margin-top:40px}.foto-card{border-radius:18px;margin:-12px -12px 6px}.foto-hero{flex:1 1 440px;min-width:0}@media (max-width:640px){.foto-band{margin-top:-32px;padding:0 16px}.foto-band.solta{margin-top:24px}.foto-band .foto{aspect-ratio:16/10}.foto,.foto-band .foto{border-radius:16px}.foto-card{margin:-8px -8px 4px}}
 @media (max-width:640px){.nav{padding:14px 16px}.links{width:100%;flex-wrap:nowrap;overflow-x:auto;gap:16px;font-size:14px;padding-bottom:4px}.links a{white-space:nowrap}.links .btn{padding:10px 14px;font-size:14px}.hero{padding-top:24px}.cta{padding:32px;margin:56px 16px 0}.big{padding:28px}}
 `;
