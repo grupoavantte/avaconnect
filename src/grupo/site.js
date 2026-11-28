@@ -11,7 +11,7 @@ import { SETORES } from './setores.js';
 import { DESAFIOS } from './desafios.js';
 import { REGIOES } from './regioes.js';
 import { SOLUCOES } from './solucoes.js';
-import { SERVICOS, FRENTES } from './servicos.js';
+import { SERVICOS, FRENTES, iconeServico } from './servicos.js';
 import { tokenFormAvantte, tokenChatAvantte } from '../canais.js';
 import { pixelHead } from '../pixel.js';
 
@@ -160,7 +160,7 @@ ${cta()}`;
 
 function indice(fam) {
   const corpo = `<div class="top"><div class="hero" style="padding-bottom:56px"><div><div class="eyebrow">Grupo Avantte</div><h1>${esc(fam.h1)}</h1><p class="lead">${esc(fam.desc)}</p></div></div></div>
-<section class="sec"><div class="grid">${fam.itens.map((i) => `<a class="card" href="/${fam.id}/${i.slug}" style="text-decoration:none;color:#0E1B2E"><h3>${esc(i.nome)}</h3><p>${esc(i.h1)}</p></a>`).join('')}</div></section>${cta()}`;
+<section class="sec"><div class="grid">${fam.itens.map((i) => `<a class="card" href="/${fam.id}/${i.slug}" style="text-decoration:none;color:#0E1B2E">${fam.id === 'servicos' ? iconeServico(i.slug) : ''}<h3>${esc(i.nome)}</h3><p>${esc(i.h1)}</p></a>`).join('')}</div></section>${cta()}`;
   return pagina({ rota: `/${fam.id}`, titulo: `${fam.h1} | Grupo Avantte`, descricao: fam.desc, corpo,
     schema: [crumbLd([['Início', '/'], [fam.titulo, `/${fam.id}`]]), { '@type': 'ItemList', itemListElement: fam.itens.map((i, n) => ({ '@type': 'ListItem', position: n + 1, url: `${BASE()}/${fam.id}/${i.slug}`, name: i.nome })) }] });
 }
@@ -186,7 +186,7 @@ function servicoPage(item) {
   const outros = SERVICOS.filter((s) => s.slug !== item.slug);
   const calc = `<div class="calc" data-tipo="${item.calc.tipo}"><h3>${esc(item.calc.titulo)}</h3>${item.calc.campos.map(([k, l]) => `<label>${esc(l)}<input name="${k}" inputmode="decimal" autocomplete="off"></label>`).join('')}<p class="calc-out" aria-live="polite">Preencha os campos para ver o resultado.</p><a class="btn" href="#contato">${esc(item.botao)}</a></div>`;
   const corpo = `<div class="top"><div class="crumbs"><a href="/">Início</a> › <a href="/servicos">Serviços</a> › ${esc(item.nome)}</div>
-<div class="hero"><div><div class="eyebrow">Serviço Avantte · ${esc(item.nome)}</div><h1>${esc(item.h1)}</h1><p class="lead">${esc(item.sub)}</p>
+<div class="hero"><div>${iconeServico(item.slug, 64, 'sv-ico sv-ico-hero')}<div class="eyebrow">Serviço Avantte · ${esc(item.nome)}</div><h1>${esc(item.h1)}</h1><p class="lead">${esc(item.sub)}</p>
 <div class="selo">${OK}<span>${esc(item.selo)}</span></div>
 <div class="ctas"><a class="btn" href="#contato">${esc(item.botao)}</a><a class="btn-line" href="#calc">Fazer a conta</a></div></div>
 ${foto(`servicos-${item.slug}`, `${item.nome}: empresário e consultor da Avantte`, { cls: 'foto foto-hero', eager: true })}</div></div>
@@ -196,7 +196,7 @@ ${foto(`servicos-${item.slug}`, `${item.nome}: empresário e consultor da Avantt
 <section class="sec"><h2>O que está incluído</h2><div class="inclui">${item.incluso.map((i) => `<div>${OK}<span>${esc(i)}</span></div>`).join('')}</div></section>
 <section class="sec split" id="contato" style="align-items:center"><div style="flex:1 1 420px"><div class="eyebrow">Próximo passo</div><h2>${esc(item.botao)}.</h2><p style="color:#46546B;font-size:17px">Deixe o contato. Um especialista da Avantte chama você no WhatsApp para entender o caso e apresentar a proposta.</p></div><div style="flex:1 1 420px">${formulario({ origem: `servicos/${item.slug}`, titulo: item.botao, botao: item.botao })}</div></section>
 <section class="sec" style="max-width:860px"><h2>Perguntas frequentes</h2>${faqHtml(item.faq)}</section>
-<section class="sec"><h2 style="font-size:24px">Outros serviços da Avantte</h2><div class="grid">${outros.map((o) => `<a class="card" href="/servicos/${o.slug}" style="text-decoration:none;color:#0E1B2E"><h3>${esc(o.nome)}</h3><p>${esc(o.cardTxt)}</p></a>`).join('')}</div></section>
+<section class="sec"><h2 style="font-size:24px">Outros serviços da Avantte</h2><div class="grid">${outros.map((o) => `<a class="card" href="/servicos/${o.slug}" style="text-decoration:none;color:#0E1B2E">${iconeServico(o.slug)}<h3>${esc(o.nome)}</h3><p>${esc(o.cardTxt)}</p></a>`).join('')}</div></section>
 <div class="cta"><h2>${esc(item.selo)}.</h2><a class="btn" href="#contato">${esc(item.botao)}</a></div>${CALC_JS}`;
   const schema = [crumbLd([['Início', '/'], ['Serviços', '/servicos'], [item.nome, rota]]), faqLd(item.faq),
     { '@type': 'Service', name: item.nome, description: item.sub, provider: { '@id': `${BASE()}/#org` }, areaServed: { '@type': 'Country', name: 'Brasil' }, url: `${BASE()}${rota}` }];
@@ -213,7 +213,7 @@ function indiceServicos() {
   const corpo = `<div class="top"><div class="hero" style="padding-bottom:56px"><div><div class="eyebrow">Serviços Avantte</div><h1>Mais clientes, menos inadimplência, <em>dinheiro no caixa.</em></h1><p class="lead">A Avantte executa a captação, a análise de crédito, a cobrança e o recrutamento da sua empresa, com consultoria e inteligência artificial trabalhando juntas.</p><div class="ctas"><a class="btn" href="#frentes">Ver os serviços</a><a class="btn-line" href="/diagnostico">Fazer o diagnóstico</a></div></div></div></div>
 <section class="sec"><div class="eyebrow">O caminho do dinheiro</div><h2>Do primeiro anúncio ao dinheiro na conta.</h2>${ciclo()}</section>
 <section class="sec" id="frentes"><div class="eyebrow">Três frentes</div><h2>Escolha por onde começar.</h2>${frentesHtml()}</section>
-<section class="sec"><h2>Todos os serviços</h2><div class="grid">${SERVICOS.map((sv) => `<a class="card card-cta" href="/servicos/${sv.slug}" style="text-decoration:none;color:#0E1B2E"><h3>${esc(sv.nome)}</h3><p>${esc(sv.cardTxt)}</p><b>${esc(sv.botao)} →</b></a>`).join('')}</div></section>${cta()}`;
+<section class="sec"><h2>Todos os serviços</h2><div class="grid">${SERVICOS.map((sv) => `<a class="card card-cta" href="/servicos/${sv.slug}" style="text-decoration:none;color:#0E1B2E">${iconeServico(sv.slug)}<h3>${esc(sv.nome)}</h3><p>${esc(sv.cardTxt)}</p><b>${esc(sv.botao)} →</b></a>`).join('')}</div></section>${cta()}`;
   return pagina({ rota: '/servicos', titulo: `${fam.h1}: cobrança, crédito, recrutamento e captação`, descricao: fam.desc, corpo,
     schema: [crumbLd([['Início', '/'], ['Serviços', '/servicos']]), { '@type': 'ItemList', itemListElement: SERVICOS.map((i, n) => ({ '@type': 'ListItem', position: n + 1, url: `${BASE()}/servicos/${i.slug}`, name: i.nome })) }] });
 }
@@ -267,7 +267,7 @@ function consultoria() {
 <div class="ctas"><a class="btn" href="/diagnostico">Começar pelo diagnóstico</a></div></div><div>${formulario({ origem: 'consultoria', titulo: 'Fale com um consultor' })}</div></div></div>
 ${fotoBand('consultoria', 'Consultor explicando um processo para a equipe de uma empresa')}
 <section class="sec"><h2>O que fazemos</h2><div class="grid">${servicos.map(([t, d]) => `<div class="card"><h3>${t}</h3><p>${d}</p></div>`).join('')}</div></section>
-<section class="sec"><h2>Serviços que a Avantte executa</h2><div class="grid">${SERVICOS.map((sv) => `<a class="card" href="/servicos/${sv.slug}" style="text-decoration:none;color:#0E1B2E"><h3>${esc(sv.nome)}</h3><p>${esc(sv.cardTxt)}</p></a>`).join('')}</div></section>
+<section class="sec"><h2>Serviços que a Avantte executa</h2><div class="grid">${SERVICOS.map((sv) => `<a class="card" href="/servicos/${sv.slug}" style="text-decoration:none;color:#0E1B2E">${iconeServico(sv.slug)}<h3>${esc(sv.nome)}</h3><p>${esc(sv.cardTxt)}</p></a>`).join('')}</div></section>
 <section class="sec"><h2>Como trabalhamos</h2>${cards([['Diagnóstico', 'A AVA avalia 10 dimensões; o relatório mostra o que corrigir primeiro.'], ['Plano de ação', 'Prioridades, responsáveis e indicadores, com acompanhamento mensal.'], ['Implantação', 'Processos ajustados e tecnologia funcionando na rotina.']])}</section>
 <section class="sec"><h2 style="font-size:24px">Desafios que resolvemos</h2><div class="tags">${DESAFIOS.map((d) => `<a href="/desafios/${d.slug}">${esc(d.nome)}</a>`).join('')}</div></section>
 <section class="sec" style="max-width:860px"><h2>Perguntas frequentes</h2>${faqHtml(faq)}</section>${cta()}`;

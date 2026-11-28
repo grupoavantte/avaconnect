@@ -48,3 +48,17 @@ export const FRENTES = [
   { id: 'receber', nome: 'Receber melhor', txt: 'Prazo só para quem paga e o atrasado de volta ao caixa.', foto: 'servicos-assessoria-de-cobranca', selo: 'Cobrança: você só paga sobre o que recuperar', itens: [['Análise de crédito', '/servicos/analise-de-credito'], ['Assessoria de cobrança', '/servicos/assessoria-de-cobranca']] },
   { id: 'equipe', nome: 'Equipe certa', txt: 'As pessoas certas contratadas e a jornada sob controle.', foto: 'servicos-recrutamento-e-selecao', itens: [['Recrutamento e seleção', '/servicos/recrutamento-e-selecao'], ['Ponto por reconhecimento facial (AVA Ponto)', 'https://avaconnect.com.br/ponto']] },
 ];
+
+// Ícones dos serviços: mesma linguagem do logo Avantte (quadrado navy, traço branco, ponto verde-água).
+const ICONE_BASE = '<rect width="100" height="100" rx="24" fill="#0E1B2E"/>';
+const ICONE_DESENHO = {
+  'assessoria-de-cobranca': '<path d="M71 62A24 24 0 1 1 71 38" stroke="#fff" stroke-width="10" fill="none" stroke-linecap="round"/><path d="M59 35L71 38L73 26" stroke="#fff" stroke-width="10" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="50" cy="50" r="8" fill="#12D8C4"/>',
+  'analise-de-credito': '<path d="M24 66A26 26 0 0 1 76 66" stroke="#fff" stroke-width="10" fill="none" stroke-linecap="round"/><path d="M50 66L64 44" stroke="#fff" stroke-width="8" fill="none" stroke-linecap="round"/><circle cx="50" cy="66" r="8" fill="#12D8C4"/>',
+  'recrutamento-e-selecao': '<path d="M28 76Q28 54 50 54Q72 54 72 76" stroke="#fff" stroke-width="10" fill="none" stroke-linecap="round"/><circle cx="50" cy="36" r="11" fill="#12D8C4"/>',
+  'captacao-de-clientes': '<path d="M24 70L42 52L54 62L70 44" stroke="#fff" stroke-width="10" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="76" cy="36" r="8" fill="#12D8C4"/>',
+};
+export function iconeServico(slug, tamanho = 48, cls = 'sv-ico') {
+  const d = ICONE_DESENHO[slug];
+  if (!d) return '';
+  return `<svg class="${cls}" width="${tamanho}" height="${tamanho}" viewBox="0 0 100 100" aria-hidden="true">${ICONE_BASE}${d}</svg>`;
+}
