@@ -4,6 +4,7 @@ import path from 'node:path';
 import { PLANS, MESES_PAGOS_ANUAL } from './plans.js';
 import { publicUrl } from './payments.js';
 import { tokenChatAvantte, tokenFormAvantte } from './canais.js';
+import { comPixel, pixelId } from './pixel.js';
 
 const EMPRESA = {
   nome: 'AVANTTE ASSESSORIA EMPRESARIAL LTDA', marca: 'Avantte', cnpj: '62.699.610/0001-82', email: 'contato@grupoavantte.com.br',
@@ -61,7 +62,7 @@ const FORM_SCRIPT = (tk) => `<script>
     var b=f.querySelector('button[type=submit]'); b.disabled=true; msg.className='msg'; msg.textContent='Enviando...';
     ${tk ? `fetch('/f/${tk}',{method:'POST',headers:{'content-type':'application/json',accept:'application/json'},body:JSON.stringify(dados)})
       .then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.erro||'erro');return j;});})
-      .then(function(){f.reset();msg.className='msg ok';msg.textContent='Recebemos seu pedido! A AVA vai chamar você no WhatsApp com a proposta.';})
+      .then(function(){if(window.fbq)fbq('track','Lead',{content_name:produto});f.reset();msg.className='msg ok';msg.textContent='Recebemos seu pedido! A AVA vai chamar você no WhatsApp com a proposta.';})
       .catch(function(){b.disabled=false;msg.className='msg erro';msg.textContent='Não conseguimos enviar agora. Tente de novo ou escreva para contato@grupoavantte.com.br.';});`
     : `location.href='mailto:contato@grupoavantte.com.br?subject='+encodeURIComponent('Contratar '+produto)+'&body='+encodeURIComponent(dados.mensagem+'\\n'+dados.nome+' · '+dados.empresa+' · '+dados.whatsapp);b.disabled=false;msg.textContent='';`}
   });
@@ -98,22 +99,23 @@ export function rotasSeo(app) {
   const baseCss = () => fs.readFileSync(path.resolve('public/ava-base.css'), 'utf8');
   const cache = new Map();
   // Monta a página: endereço, dados estruturados, estilos comuns, chat da AVA e formulário de contratação.
-  const montar = (nome, ld) => {
+  const montar = (nome, ld, produto = '') => {
     const base = publicUrl(); const chat = tokenChatAvantte(); const form = tokenFormAvantte();
-    const chave = `${nome}|${base}|${chat}|${form}`;
+    const chave = `${nome}|${base}|${chat}|${form}|${pixelId()}`;
     if (cache.has(chave)) return cache.get(chave);
     const html = fs.readFileSync(path.resolve(`public/${nome}`), 'utf8');
     let out = html.replaceAll('{{BASE}}', base).replace('<!--JSONLD-->', `<script type="application/ld+json">${ld(base, faqDoSite(html))}</script>`)
       .replace('<!--BASECSS-->', baseCss()).replace('<!--FORMSCRIPT-->', FORM_SCRIPT(form));
     // A própria AVA atende no site (chat da Avantte): com o chat ligado, ele é o único botão de contato.
     if (chat) out = out.replace('class="wa-flut js-wa"', 'class="wa-flut js-wa com-chat"').replace('</body>', `<script src="/w/${chat}.js" async></script>\n</body>`);
+    out = comPixel(out, produto);
     cache.set(chave, out);
     return out;
   };
-  const servir = (rota, nome, ld) => app.get(rota, (_req, res) => res.type('html').set('cache-control', 'public, max-age=300').send(montar(nome, ld)));
+  const servir = (rota, nome, ld, produto = '') => app.get(rota, (_req, res) => res.type('html').set('cache-control', 'public, max-age=300').send(montar(nome, ld, produto)));
   servir('/', 'divisao.html', (b) => jsonLdDivisao(b));
-  servir('/talk', 'site.html', (b, faq) => jsonLd(b, faq));
-  for (const p of PRODUTOS) servir(`/${p.id}`, `${p.id}.html`, (b, faq) => jsonLdProduto(b, p, faq));
+  servir('/talk', 'site.html', (b, faq) => jsonLd(b, faq), 'AVA Talk');
+  for (const p of PRODUTOS) servir(`/${p.id}`, `${p.id}.html`, (b, faq) => jsonLdProduto(b, p, faq), p.nome);
   app.get('/exclusao-de-dados', (_req, res) => res.sendFile(path.resolve('public/exclusao-de-dados.html')));
   // Nomes alternativos levam à página certa.
   for (const [de, para] of [['/ava-talk', '/talk'], ['/ava-manager', '/manager'], ['/ava-ponto', '/ponto'], ['/gestao', '/manager']]) app.get(de, (_req, res) => res.redirect(301, para));

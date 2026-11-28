@@ -114,6 +114,7 @@ $('#f').onsubmit = async (e) => {
       cpf_cnpj: $('#doc').value, senha: $('#senha').value, aceite: $('#aceite').checked }) });
     const d = await r.json(); if (!r.ok) throw new Error(d.erro || 'Não foi possível criar a conta.');
     try { localStorage.setItem('ava_token', d.token); } catch {}
+    if (window.fbq) { fbq('track', 'Lead', { content_name: 'AVA Talk', content_category: SEL }); fbq('track', 'CompleteRegistration', { content_name: SEL }); await new Promise((ok) => setTimeout(ok, 400)); }
     location.href = d.pagamento_url || '/app';
   } catch (err) { $('#err').textContent = err.message; b.disabled = false; b.textContent = 'Criar conta e ir para o pagamento'; }
 };
