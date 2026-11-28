@@ -1,4 +1,4 @@
-// Landing pages regionais. Atendimento online em todo o Brasil; o endereço da sede não é divulgado.
+// Landing pages regionais. Atendimento online em todo o Brasil; endereço na Faria Lima com reuniões agendadas.
 // O texto fala do perfil econômico da região em termos gerais e não inventa endereço local.
 
 const comum = (cidade) => [
@@ -9,7 +9,7 @@ const comum = (cidade) => [
 
 export const REGIOES = [
   { slug: 'sao-paulo', cidade: 'São Paulo', uf: 'SP', perfil: 'A maior concentração de empresas de serviços, comércio e indústria do país, com concorrência alta e cliente que espera resposta imediata.',
-    foco: 'A base do Grupo Avantte fica na capital, o que facilita reuniões presenciais agendadas com empresas da cidade e da Grande São Paulo.' },
+    foco: 'O Grupo Avantte tem endereço na Av. Brigadeiro Faria Lima, com reuniões presenciais agendadas para empresas da capital e da Grande São Paulo.' },
   { slug: 'campinas', cidade: 'Campinas', uf: 'SP', perfil: 'Polo de tecnologia e indústria do interior paulista, com muitas empresas de médio porte em crescimento.',
     foco: 'Indústrias e empresas de serviços da região usam a consultoria para organizar a gestão e a IA para atender e vender mais.' },
   { slug: 'ribeirao-preto', cidade: 'Ribeirão Preto', uf: 'SP', perfil: 'Centro de comércio, saúde e serviços ligado ao agronegócio do interior paulista.',
