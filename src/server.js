@@ -46,6 +46,8 @@ app.get('/brand/:file', (req, res, next) => {
   res.type(req.params.file.split('.').pop()).set('cache-control', 'public, max-age=86400').send(Buffer.from(data, 'base64'));
 });
 // Site público na raiz; login em /entrar; painel em /app.
+// O health check do Render pode chegar por qualquer domínio (inclusive o do grupo): responde antes do roteamento por domínio.
+app.get('/health', (_req, res) => res.json({ ok: true, ia: AI_MODE, pagamentos: PAY_MODE, email: EMAIL_MODE }));
 rotasGrupo(app);     // grupoavantte.com.br: site do Grupo Avantte (decidido pelo domínio)
 rotasSeo(app);       // / (site com dados estruturados), /robots.txt, /sitemap.xml, /llms.txt
 rotasCanais(app);    // /w/TOKEN.js (chat no site), /f/TOKEN (formulários), /inbound/email/TOKEN
@@ -75,7 +77,6 @@ app.get('/api/public/site', (_req, res) => {
 
 app.get('/api/public/segmentos', (_req, res) => res.set('cache-control', 'public, max-age=300').json(listaSegmentos()));
 
-app.get('/health', (_req, res) => res.json({ ok: true, ia: AI_MODE, pagamentos: PAY_MODE, email: EMAIL_MODE }));
 app.use(express.urlencoded({ extended: false }));
 rotasPublicas(app); // /proposta/:token, /proposta/:token/aceitar, /obrigado/:token
 rotasAuth(app);     // /api/auth/login, /api/auth/esqueci, /convite/:token
