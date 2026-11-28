@@ -51,7 +51,7 @@ const LOGO = '<svg width="32" height="32" viewBox="0 0 100 100" aria-hidden="tru
 const ORG = () => ({ '@type': 'Organization', '@id': `${BASE()}/#org`, name: 'Grupo Avantte', legalName: EMPRESA.legal, url: BASE(), email: EMPRESA.email,
   logo: `${BASE()}/g/logo.png`, taxID: EMPRESA.cnpj,
   address: { '@type': 'PostalAddress', streetAddress: EMPRESA.rua, addressLocality: EMPRESA.cidade, addressRegion: EMPRESA.uf, postalCode: EMPRESA.cep, addressCountry: 'BR' },
-  sameAs: ['https://www.instagram.com/grupoavantte/', AVA],
+  sameAs: ['https://www.instagram.com/grupo.avantte/', AVA],
   subOrganization: { '@type': 'Organization', name: 'AVA Connect', url: AVA, description: 'Divisão de tecnologia do Grupo Avantte' } });
 
 // ---------- layout ----------
@@ -87,7 +87,7 @@ function rodape() {
   return `<footer><div class="fcols">
 <div><h4>Grupo Avantte</h4><a href="/consultoria">Avantte Consultoria</a><a href="/ava-connect">AVA Connect</a><a href="/diagnostico">Diagnóstico</a><a href="/sobre">Sobre</a><a href="/contato">Contato</a><a href="${AVA}/privacidade">Privacidade</a></div>
 ${FAMILIAS.map((f) => col(f, f.id === 'regioes' ? 10 : 8)).join('')}</div>
-<div class="legal"><span>${EMPRESA.legal} · CNPJ ${EMPRESA.cnpj}<br>${EMPRESA.rua} · ${EMPRESA.bairro} · ${EMPRESA.cidade}, ${EMPRESA.uf}</span><span><a href="mailto:${EMPRESA.email}" style="color:#C9D2E0">${EMPRESA.email}</a> · <a href="https://www.instagram.com/grupoavantte/" style="color:#C9D2E0">Instagram</a></span></div></footer>`;
+<div class="legal"><span>${EMPRESA.legal} · CNPJ ${EMPRESA.cnpj}<br>${EMPRESA.rua} · ${EMPRESA.bairro} · ${EMPRESA.cidade}, ${EMPRESA.uf}</span><span><a href="mailto:${EMPRESA.email}" style="color:#C9D2E0">${EMPRESA.email}</a> · <a href="https://www.instagram.com/grupo.avantte/" style="color:#C9D2E0">Instagram</a></span></div></footer>`;
 }
 
 // ---------- formulário de lead ----------
