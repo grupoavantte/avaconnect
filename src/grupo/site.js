@@ -258,7 +258,7 @@ function home() {
   const corpo = `<div class="top"><div class="hero"><div><div class="eyebrow">Grupo Avantte · Gestão que transforma</div>
 <h1>Transformamos a sua empresa para ela crescer <em>sem depender só de você.</em></h1>
 <p class="lead">Organizamos a gestão, as vendas, o crédito e o caixa, e colocamos tudo para funcionar na operação. A inteligência artificial é uma das ferramentas que usamos: a transformação vem do método.</p>
-<div class="ctas"><a class="btn" href="/diagnostico">Fazer o diagnóstico grátis</a><a class="btn-line" href="#metodo">Como transformamos</a></div><p class="note">Em cerca de 5 minutos: a nota da sua empresa, os riscos e as oportunidades</p></div>
+<div class="ctas"><a class="btn" href="/diagnostico">Fazer o diagnóstico grátis</a><a class="btn-line" href="#metodo">Como transformamos</a></div><p class="note">Em cerca de 8 minutos: a nota da sua empresa, os riscos e as oportunidades</p></div>
 ${foto('home-consultoria', 'Empresário e consultor da Avantte revisando os indicadores da empresa', { cls: 'foto foto-hero', eager: true })}</div></div>
 <section class="sec"><div class="eyebrow">O que muda na sua empresa</div><h2>De empresa que depende do dono para empresa que funciona com método.</h2>
 <div class="grid">${ANTES_DEPOIS.map(([t, a, d]) => `<div class="card"><h3>${esc(t)}</h3><p style="color:#8A94A6"><b>Antes:</b> ${esc(a)}</p><p style="margin-top:8px"><b style="color:#077468">Depois:</b> ${esc(d)}</p></div>`).join('')}</div></section>
