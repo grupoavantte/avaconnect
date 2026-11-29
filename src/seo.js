@@ -94,10 +94,14 @@ function jsonLd(base, faq) {
   return JSON.stringify({ '@context': 'https://schema.org', '@graph': graph }).replace(/</g, '\\u003c');
 }
 
+const cacheSite = new Map();
+/** Apaga as páginas montadas (ex.: depois de mudar o preço de um plano). */
+export const limparCacheSite = () => cacheSite.clear();
+
 export function rotasSeo(app) {
   const arquivo = path.resolve('public/site.html');
   const baseCss = () => fs.readFileSync(path.resolve('public/ava-base.css'), 'utf8');
-  const cache = new Map();
+  const cache = cacheSite;
   // Monta a página: endereço, dados estruturados, estilos comuns, chat da AVA e formulário de contratação.
   const montar = (nome, ld, produto = '') => {
     const base = publicUrl(); const chat = tokenChatAvantte(); const form = tokenFormAvantte();

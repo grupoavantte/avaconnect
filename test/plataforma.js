@@ -97,8 +97,14 @@ check((await call('/api/me', { token: avt.painel_token ?? 'x' })).status === 401
 console.log(`\n${ok} verificações da plataforma passaram.`);
 
 // Site público, login e passo a passo
-const site = await fetch(BASE + '/').then((r) => r.text());
-check(site.includes('Seu melhor vendedor nunca dorme') && site.includes('/entrar'), 'site público na raiz com botão Entrar');
+const raiz = await fetch(BASE + '/').then((r) => r.text());
+check(['/talk', '/manager', '/ponto', '/entrar'].every((u) => raiz.includes(`href="${u}"`)), 'página da divisão na raiz com os 3 produtos e o Entrar');
+const site = await fetch(BASE + '/talk').then((r) => r.text());
+check(site.includes('Seu melhor vendedor nunca dorme') && site.includes('/cadastro'), 'página do AVA Talk com contratação');
+for (const p of ['manager', 'ponto']) {
+  const h = await fetch(BASE + '/' + p).then((r) => r.text());
+  check(h.includes('id="fContratar"') && /fetch\('\/f\/[A-Za-z0-9_-]+'/.test(h) && !h.includes('<!--BASECSS-->'), `página do AVA ${p} com formulário de contratação`);
+}
 check((await fetch(BASE + '/entrar').then((r) => r.text())).includes('Bem-vindo de volta'), 'tela de login em /entrar');
 const pub = await call('/api/public/site', { token: null });
 check(pub.data.planos.length === 3 && !JSON.stringify(pub.data).includes('token'), 'dados públicos do site sem segredos');

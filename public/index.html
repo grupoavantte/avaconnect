@@ -649,14 +649,60 @@ async function vCobrancas() {
 }
 
 async function vAgenda() {
-  const [as, livres] = await Promise.all([api(`/tenants/${TENANT.id}/appointments`), api(`/tenants/${TENANT.id}/horarios`)]);
-  $('#vbody').innerHTML = `<div class="grid" style="grid-template-columns:2fr 1fr;align-items:start">
+  const podeCfg = ME.admin || ME.pode.configurar;
+  const [as, livres, ocup, cfg] = await Promise.all([api(`/tenants/${TENANT.id}/appointments`), api(`/tenants/${TENANT.id}/horarios`),
+    api(`/tenants/${TENANT.id}/agenda/ocupacao`), podeCfg ? api(`/tenants/${TENANT.id}/agenda/config`) : Promise.resolve(null)]);
+  const SEM = ['dom','seg','ter','qua','qui','sex','sáb'];
+  const porDia = {}; ocup.forEach((o) => (porDia[o.inicio.slice(0, 10)] ||= []).push(o));
+  const COR = { reuniao: 'var(--brand, #2563eb)', bloqueio: '#9ca3af', externa: '#f59e0b' };
+  const NOME = { reuniao: 'Reunião AVA', bloqueio: 'Bloqueado', externa: 'Agenda externa' };
+  const semana = Array.from({ length: 14 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() + i); return d.toLocaleDateString('sv-SE'); });
+  const quadro = semana.map((dia) => { const d = new Date(dia + 'T12:00:00'); const l = porDia[dia] || [];
+    return `<div style="border:1px solid var(--line);border-radius:10px;padding:8px;min-height:70px"><div style="font-size:12px;font-weight:600">${SEM[d.getDay()]} ${dia.slice(8, 10)}/${dia.slice(5, 7)}</div>
+      ${l.map((o) => `<div title="${NOME[o.tipo]}" style="font-size:11px;margin-top:4px;padding:2px 6px;border-radius:6px;background:${COR[o.tipo]};color:#fff">${o.inicio.slice(11)}–${o.fim.slice(0, 10) === dia ? o.fim.slice(11) : '…'}</div>`).join('') || `<div class="muted" style="font-size:11px;margin-top:4px">${String(TENANT.agenda_dias || '1,2,3,4,5').split(',').includes(String(d.getDay())) ? 'livre' : 'sem expediente'}</div>`}</div>`; }).join('');
+  $('#vbody').innerHTML = `
+    <div class="card pad" style="margin-bottom:12px"><b>Próximos 14 dias</b>
+      <span class="muted" style="font-size:12px;margin-left:8px"><span style="color:${COR.reuniao}">■</span> reunião AVA · <span style="color:${COR.externa}">■</span> Google/iPhone/Outlook · <span style="color:${COR.bloqueio}">■</span> bloqueio</span>
+      <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:8px">${quadro}</div></div>
+    <div class="grid" style="grid-template-columns:2fr 1fr;align-items:start">
     <div class="card"><table><thead><tr><th>Quando</th><th>Cliente</th><th>Assunto</th><th>Status</th></tr></thead><tbody>
     ${as.map((a) => `<tr><td><b>${dataLocal(a.inicio)}</b></td><td>${esc(a.contato_nome || a.telefone)}</td><td>${esc(a.assunto || '')}</td>
-      <td><select data-ap="${a.id}" style="width:auto">${['agendada','realizada','faltou','cancelada'].map((s) => `<option ${s === a.status ? 'selected' : ''}>${s}</option>`).join('')}</select></td></tr>`).join('')
+      <td><select data-ap="${a.id}" style="width:auto">${['agendada','realizada','faltou','cancelada','remarcada'].map((s) => `<option ${s === a.status ? 'selected' : ''}>${s}</option>`).join('')}</select></td></tr>`).join('')
       || '<tr><td colspan="4" class="muted">Nenhuma reunião. A IA marca sozinha nos horários livres e manda lembrete na véspera e 1h antes.</td></tr>'}</tbody></table></div>
-    <div class="card pad"><b>Próximos horários livres</b><ul style="padding-left:18px;color:var(--muted)">${livres.map((h) => `<li>${esc(h.rotulo)}</li>`).join('') || '<li>Nenhum. Ajuste a agenda em Configuração.</li>'}</ul></div></div>`;
-  document.querySelectorAll('[data-ap]').forEach((s) => (s.onchange = async () => { await api(`/appointments/${s.dataset.ap}/status`, { method:'POST', body:{ status: s.value } }); toast('Reunião atualizada'); }));
+    <div class="card pad"><b>Horários que a IA vai oferecer</b><ul style="padding-left:18px;color:var(--muted)">${livres.map((h) => `<li>${esc(h.rotulo)}</li>`).join('') || '<li>Nenhum. Ajuste a agenda em Configuração.</li>'}</ul></div></div>
+    ${cfg ? `<div class="grid" style="grid-template-columns:1fr 1fr;align-items:start;margin-top:12px">
+    <div class="card pad"><b>Conectar Google Agenda, iPhone ou Outlook</b>
+      <p class="muted" style="margin:4px 0 8px;font-size:13px">A IA passa a enxergar seus compromissos e não marca nada em cima deles. Cole o link iCal da sua agenda:</p>
+      <details style="font-size:13px;margin-bottom:8px"><summary>Onde pego esse link?</summary>
+        <p><b>Google Agenda (computador):</b> Configurações → clique na sua agenda (à esquerda) → "Integrar agenda" → copie o <b>Endereço secreto no formato iCal</b>.</p>
+        <p><b>iPhone (iCloud):</b> app Calendário → toque em "Calendários" → ⓘ ao lado da agenda → ative <b>Calendário Público</b> → "Compartilhar Link" → copie.</p>
+        <p><b>Outlook / Microsoft 365:</b> Configurações → Calendário → Calendários compartilhados → Publicar um calendário → "Pode ver quando estou ocupado" → copie o link <b>ICS</b>.</p>
+        <p class="muted">Só usamos os horários ocupados; os títulos dos seus compromissos não aparecem para os clientes. Atualiza a cada 10 minutos.</p></details>
+      <div class="row"><input id="ag_url" placeholder="https://calendar.google.com/calendar/ical/.../basic.ics"><input id="ag_nome" placeholder="Nome (opcional)" style="max-width:160px"><button class="btn primary" id="ag_add">Conectar</button></div>
+      <table style="margin-top:10px"><tbody>${cfg.calendarios.map((c) => `<tr><td><b>${esc(c.nome)}</b><div class="muted" style="font-size:12px">${c.erro ? `<span style="color:#dc2626">Erro: ${esc(c.erro)}</span>` : `${c.eventos} compromisso(s) · atualizado ${c.ultimo_sync ? dataLocal(c.ultimo_sync) : '—'}`}</div></td>
+        <td style="text-align:right;white-space:nowrap"><button class="btn small" data-agsync="${c.id}">Atualizar</button> <button class="btn small danger" data-agdel="${c.id}">Remover</button></td></tr>`).join('') || '<tr><td class="muted">Nenhuma agenda conectada.</td></tr>'}</tbody></table>
+      <hr style="border:0;border-top:1px solid var(--line);margin:14px 0">
+      <b>Ver as reuniões da AVA no seu celular</b>
+      <p class="muted" style="margin:4px 0 8px;font-size:13px">Assine este link no Google Agenda ("Outras agendas" → + → "Do URL") ou no iPhone (Ajustes → Calendário → Contas → Adicionar Conta → Outra → Adicionar Calendário Assinado). As reuniões marcadas pela IA aparecem sozinhas.</p>
+      <div class="row"><input id="ag_feed" readonly value="${esc(cfg.feed)}"><button class="btn small" id="ag_copy">Copiar</button><button class="btn small" id="ag_newfeed" title="Gera um link novo e desativa o antigo">Trocar link</button></div></div>
+    <div class="card pad"><b>Bloquear horários</b>
+      <p class="muted" style="margin:4px 0 8px;font-size:13px">Férias, feriado, compromisso fora da agenda: a IA não marca nesses horários.</p>
+      <div class="grid" style="grid-template-columns:1fr 1fr;gap:8px"><label>De<input type="datetime-local" id="bl_ini"></label><label>Até<input type="datetime-local" id="bl_fim"></label></div>
+      <div class="row" style="margin-top:6px"><input id="bl_mot" placeholder="Motivo (opcional)"><button class="btn primary" id="bl_add">Bloquear</button></div>
+      <table style="margin-top:10px"><tbody>${cfg.bloqueios.map((b) => `<tr><td>${dataLocal(b.inicio)} → ${dataLocal(b.fim)}<div class="muted" style="font-size:12px">${esc(b.motivo || '')}</div></td><td style="text-align:right"><button class="btn small danger" data-bldel="${b.id}">Remover</button></td></tr>`).join('') || '<tr><td class="muted">Nenhum bloqueio.</td></tr>'}</tbody></table>
+      <p class="muted" style="font-size:12px;margin-top:10px">Dias, horário, duração e intervalo entre reuniões ficam em Vendas → Configuração.</p></div></div>` : ''}`;
+  document.querySelectorAll('[data-ap]').forEach((s) => (s.onchange = async () => { await api(`/appointments/${s.dataset.ap}/status`, { method:'POST', body:{ status: s.value } }); toast('Reunião atualizada'); vAgenda(); }));
+  if (!cfg) return;
+  const T = `/tenants/${TENANT.id}/agenda`;
+  $('#ag_add').onclick = async () => { const b = $('#ag_add'); b.disabled = true; b.textContent = 'Conectando...';
+    try { const r = await api(`${T}/calendarios`, { method:'POST', body:{ url: $('#ag_url').value, nome: $('#ag_nome').value } }); toast(r.ok ? `Agenda conectada: ${r.eventos} compromisso(s)` : `Conectada, mas com erro: ${r.erro}`); vAgenda(); }
+    catch (e) { toast(e.message); b.disabled = false; b.textContent = 'Conectar'; } };
+  document.querySelectorAll('[data-agsync]').forEach((b) => (b.onclick = async () => { const r = await api(`${T}/calendarios/${b.dataset.agsync}/sincronizar`, { method:'POST' }); toast(r.ok ? `${r.eventos} compromisso(s)` : r.erro); vAgenda(); }));
+  document.querySelectorAll('[data-agdel]').forEach((b) => (b.onclick = () => twice(b, async () => { await api(`${T}/calendarios/${b.dataset.agdel}`, { method:'DELETE' }); vAgenda(); })));
+  document.querySelectorAll('[data-bldel]').forEach((b) => (b.onclick = () => twice(b, async () => { await api(`${T}/bloqueios/${b.dataset.bldel}`, { method:'DELETE' }); vAgenda(); })));
+  $('#bl_add').onclick = async () => { try { await api(`${T}/bloqueios`, { method:'POST', body:{ inicio: $('#bl_ini').value, fim: $('#bl_fim').value, motivo: $('#bl_mot').value } }); toast('Horário bloqueado'); vAgenda(); } catch (e) { toast(e.message); } };
+  $('#ag_copy').onclick = () => { navigator.clipboard?.writeText($('#ag_feed').value); toast('Link copiado'); };
+  $('#ag_newfeed').onclick = () => twice($('#ag_newfeed'), async () => { const r = await api(`${T}/feed/novo`, { method:'POST' }); $('#ag_feed').value = r.feed; toast('Link novo gerado. Assine de novo no celular.'); });
 }
 
 async function vCatalogo() {
@@ -675,7 +721,7 @@ async function vCatalogo() {
       <td><input data-f="preco_minimo" data-p="${p.id}" type="number" step="0.01" value="${p.preco_minimo ?? ''}" style="width:120px"></td>
       <td><input data-f="unidade" data-p="${p.id}" value="${esc(p.unidade)}" style="width:70px"></td>
       <td><input data-f="ativo" data-p="${p.id}" type="checkbox" ${p.ativo ? 'checked' : ''} style="width:auto"></td>
-      <td style="white-space:nowrap"><button class="btn small" data-plj="${p.id}">Fotos e opções</button> <button class="btn small danger" data-del="${p.id}">Excluir</button></td></tr>`).join('')
+      <td style="white-space:nowrap"><button class="btn small" data-plj="${p.id}">Fotos, SKU e variações</button> <button class="btn small danger" data-del="${p.id}">Excluir</button></td></tr>`).join('')
       || '<tr><td colspan="6" class="muted">Catálogo vazio. A IA só monta proposta com produtos daqui (com preço).</td></tr>'}</tbody></table></div>
     <p class="muted" style="font-size:12px">A IA nunca vende abaixo do preço mínimo sem pedir sua aprovação. As alterações são salvas ao sair do campo.</p>`;
   $('#p_add').onclick = async () => {
@@ -710,14 +756,16 @@ function vConfig(t) {
     <label>Dias</label><div class="row">${['dom','seg','ter','qua','qui','sex','sáb'].map((d, i) => `<label style="margin:0;display:flex;gap:4px;align-items:center"><input type="checkbox" data-dia="${i}" ${dias.includes(String(i)) ? 'checked' : ''} style="width:auto">${d}</label>`).join('')}</div>
     <div class="grid" style="grid-template-columns:repeat(4,1fr)">
       ${f('agenda_inicio', 'Início', t.agenda_inicio, 'type="time"')}${f('agenda_fim', 'Fim', t.agenda_fim, 'type="time"')}
-      ${f('reuniao_minutos', 'Duração (min)', t.reuniao_minutos, 'type="number" min="10" step="5"')}${f('reuniao_local', 'Link ou endereço', t.reuniao_local, 'placeholder="https://meet.google.com/..."')}
+      ${f('reuniao_minutos', 'Duração (min)', t.reuniao_minutos, 'type="number" min="10" step="5"')}${f('agenda_intervalo_min', 'Intervalo entre reuniões (min)', t.agenda_intervalo_min ?? 0, 'type="number" min="0" step="5"')}
     </div>
+    ${f('reuniao_local', 'Link ou endereço da reunião', t.reuniao_local, 'placeholder="https://meet.google.com/..."')}
+    <p class="muted" style="font-size:12px">Para conectar Google Agenda/iPhone e bloquear horários: Vendas → Agenda.</p>
     <p class="muted" style="font-size:12px;margin-top:16px">Conta Asaas, e-mail e modelos do WhatsApp ficam em Configurações → Conexões.</p>
     <div class="row" style="margin-top:18px"><button class="btn primary" id="v_save">Salvar</button></div></div>`;
   $('#v_save').onclick = async () => {
     const body = {};
     ['vendas_ativo','cadencia_ativa','desconto_max','desconto_avista','parcelas_max','validade_proposta_dias','condicoes_pagamento','frete_info','pos_venda_mensagem',
-     'agenda_inicio','agenda_fim','reuniao_minutos','reuniao_local']
+     'agenda_inicio','agenda_fim','reuniao_minutos','reuniao_local','agenda_intervalo_min']
       .forEach((k) => { const el = $('#v_' + k); if (el) body[k] = el.value; });
     body.agenda_dias = [...document.querySelectorAll('[data-dia]')].filter((c) => c.checked).map((c) => c.dataset.dia).join(',') || '1,2,3,4,5';
     try { const nt = await api(`/tenants/${TENANT.id}`, { method:'PUT', body }); Object.assign(TENANT, nt); toast('Configuração salva'); vendas(); } catch (e) { toast(e.message); }
@@ -1264,16 +1312,22 @@ async function cfgAgentes() {
       <div class="grid" style="grid-template-columns:1fr 1fr">
         <div><label>Nome que o cliente vê</label><input data-a="${a.id}" data-f="nome" value="${esc(a.nome)}" ${edit ? '' : 'disabled'}></div>
         <div><label>Função</label><input data-a="${a.id}" data-f="funcao" value="${esc(a.funcao)}" ${edit ? '' : 'disabled'}></div></div>
-      <label>Como este agente trabalha</label><textarea data-a="${a.id}" data-f="instrucoes" style="min-height:70px" ${edit ? '' : 'disabled'}>${esc(a.instrucoes)}</textarea>
+      <label>Como este agente trabalha</label><textarea data-a="${a.id}" data-f="instrucoes" style="min-height:220px;font-size:13px" ${edit ? '' : 'disabled'}>${esc(a.instrucoes)}</textarea>
       <label>Habilidades</label><div class="row">${Object.keys(info.habilidades).map((h) => `<label style="margin:0;display:flex;gap:5px;align-items:center">
         <input type="checkbox" data-hab="${a.id}" value="${h}" ${a.habilidades.includes(h) ? 'checked' : ''} ${edit ? '' : 'disabled'} style="width:auto">${HAB_NOMES[h]}</label>`).join('')}</div>
       <div class="row" style="margin-top:10px">${edit ? `<select data-a="${a.id}" data-f="modelo_ia" style="width:auto"><option value="padrao" ${a.modelo_ia === 'padrao' ? 'selected' : ''}>IA padrão (econômica)</option>
         <option value="avancado" ${a.modelo_ia === 'avancado' ? 'selected' : ''}>IA avançada${t.plano_info.modelo_avancado ? '' : ' (só no Premium)'}</option></select>
         <button class="btn primary small" data-salva="${a.id}">Salvar agente</button><button class="btn small" data-at="${a.id}" data-v="${a.ativo ? 0 : 1}">${a.ativo ? 'Pausar' : 'Ativar'}</button>
         <button class="btn small danger" data-del="${a.id}">Excluir</button>` : ''}<button class="btn small" data-sim="${a.id}">Testar no simulador</button></div></div>`).join('')}
-    ${edit ? `<div class="card pad"><b>Novo agente</b><div class="row" style="margin-top:8px">
-      <select id="na_modelo" style="width:auto">${Object.entries(info.modelos).map(([k, m]) => `<option value="${k}">${esc(m.nome)} — ${esc(m.funcao)}</option>`).join('')}</select>
-      <input id="na_nome" placeholder="Nome (ex.: AVA)" style="max-width:200px"><button class="btn primary" id="na_add">Criar</button></div></div>` : ''}`;
+    ${edit ? `<div class="card pad"><b>Novo agente</b>
+      <div class="muted" style="margin:4px 0 8px">Escolha a função: o agente já vem com o roteiro pronto. Ajuste o texto se quiser e clique em Criar.</div>
+      <div class="grid" style="grid-template-columns:1fr 1fr 1fr;gap:10px">
+        <label>Função<select id="na_modelo">${Object.entries(info.modelos).map(([k, m]) => `<option value="${k}">${esc(m.nome)} — ${esc(m.funcao)}</option>`).join('')}</select></label>
+        <label>Nome do agente<input id="na_nome" placeholder="Ex.: AVA"></label>
+        <label>Descrição da função<input id="na_funcao"></label></div>
+      <label>Roteiro do agente (prompt)<textarea id="na_instr" rows="12" style="font-family:inherit;font-size:13px"></textarea></label>
+      <div class="muted" id="na_habs" style="font-size:12px;margin-top:4px"></div>
+      <div class="row" style="margin-top:8px"><button class="btn primary" id="na_add">Criar agente</button><button class="btn small" id="na_reset">Restaurar texto do modelo</button></div></div>` : ''}`;
   const salvar = async (id, body) => { try { await api(`/agents/${id}`, { method:'PUT', body }); toast('Agente salvo'); cfgAgentes(); } catch (e) { toast(e.message); } };
   document.querySelectorAll('[data-salva]').forEach((b) => (b.onclick = () => { const id = b.dataset.salva; const body = {};
     document.querySelectorAll(`[data-a="${id}"]`).forEach((el) => (body[el.dataset.f] = el.value));
@@ -1282,7 +1336,13 @@ async function cfgAgentes() {
   document.querySelectorAll('[data-at]').forEach((b) => (b.onclick = () => salvar(b.dataset.at, { ativo: Number(b.dataset.v) })));
   document.querySelectorAll('[data-del]').forEach((b) => (b.onclick = () => twice(b, async () => { try { await api(`/agents/${b.dataset.del}`, { method:'DELETE' }); cfgAgentes(); } catch (e) { toast(e.message); } })));
   document.querySelectorAll('[data-sim]').forEach((b) => (b.onclick = () => { SIM_AGENT = +b.dataset.sim; store.set('ava_sim', null); go('simulador'); }));
-  if ($('#na_add')) $('#na_add').onclick = async () => { try { await api(`/tenants/${TENANT.id}/agents`, { method:'POST', body:{ modelo: $('#na_modelo').value, nome: $('#na_nome').value.trim() || undefined } }); toast('Agente criado'); cfgAgentes(); } catch (e) { toast(e.message); } };
+  if ($('#na_add')) {
+    const preencher = () => { const m = info.modelos[$('#na_modelo').value]; $('#na_instr').value = m.instrucoes; $('#na_funcao').value = m.funcao;
+      $('#na_habs').innerHTML = 'Habilidades: ' + m.habilidades.map((h) => esc(info.habilidades[h] || h)).join(' · ') + ' (você pode mudar depois de criar)'; };
+    $('#na_modelo').onchange = preencher; $('#na_reset').onclick = preencher; preencher();
+    $('#na_add').onclick = async () => { try { await api(`/tenants/${TENANT.id}/agents`, { method:'POST', body:{ modelo: $('#na_modelo').value, nome: $('#na_nome').value.trim() || undefined,
+      funcao: $('#na_funcao').value.trim() || undefined, instrucoes: $('#na_instr').value.trim() || undefined } }); toast('Agente criado'); cfgAgentes(); } catch (e) { toast(e.message); } };
+  }
 }
 
 const PAPEL_NOME = { dono:'Dono', gestor:'Gestor', atendente:'Atendente' };
@@ -1745,7 +1805,34 @@ async function planos() {
   $('#view').innerHTML = `<div class="grid plans">${ps.map((p) => `<div class="card pad plan"><h3>${p.nome}</h3>
     <div class="price">${brl(p.preco_mensal)}<span class="muted" style="font-size:13px;font-weight:500">/mês</span></div>
     <div class="muted">Contrato de 12 meses em 12x · ou ${brl(p.preco_anual)} à vista · Implantação ${brl(p.implantacao)}</div>
-    <ul><li>${p.conversas_mes.toLocaleString('pt-BR')} conversas/mês</li><li>${p.usuarios_painel ? p.usuarios_painel + ' usuários' : 'Usuários ilimitados'}</li>${p.recursos.map((r) => `<li>${esc(r)}</li>`).join('')}</ul></div>`).join('')}</div>`;
+    <ul><li>${p.conversas_mes.toLocaleString('pt-BR')} conversas/mês</li><li>${p.usuarios_painel ? p.usuarios_painel + ' usuários' : 'Usuários ilimitados'}</li>${p.recursos.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>
+    ${ME.admin ? `<button class="btn small" data-pe="${p.id}" style="margin-top:8px">Editar plano</button>` : ''}</div>`).join('')}</div>
+    ${ME.admin ? `<p class="muted" style="margin-top:10px">Os valores editados valem na hora para o site, a página de contratação e as assinaturas novas. Clientes que já assinaram continuam com o valor contratado.</p>` : ''}`;
+  document.querySelectorAll('[data-pe]').forEach((b) => (b.onclick = () => editarPlano(ps.find((x) => x.id === b.dataset.pe))));
+}
+function editarPlano(p) {
+  const d = p.padrao || {};
+  const campo = (k, rot, passo = '1') => `<label>${rot}<input type="number" step="${passo}" min="0" id="pe_${k}" value="${p[k]}"><small class="muted">Padrão: ${k.startsWith('preco') || k === 'implantacao' ? brl(d[k]) : d[k]}</small></label>`;
+  const chk = (k, rot) => `<label class="row" style="gap:6px"><input type="checkbox" id="pe_${k}" ${p[k] ? 'checked' : ''} style="width:auto"> ${rot}</label>`;
+  const m = openModal(`<h2>Editar plano ${esc(p.nome)}</h2>
+    <div class="grid" style="grid-template-columns:1fr 1fr;gap:10px">
+      ${campo('preco_mensal', 'Mensalidade (R$)', '0.01')}${campo('implantacao', 'Implantação (R$)', '0.01')}
+      ${campo('conversas_mes', 'Conversas por mês')}${campo('agentes', 'Agentes de IA')}
+      ${campo('numeros_whatsapp', 'Números de WhatsApp')}${campo('limite_base_conhecimento', 'Base de conhecimento (caracteres)')}</div>
+    <div class="row" style="gap:16px;margin:8px 0">${chk('vendas', 'Agente de vendas e AvaShop')}${chk('modelo_avancado', 'Modelo de IA avançado')}</div>
+    <label>Recursos exibidos no site (um por linha)<textarea id="pe_recursos" rows="8">${esc(p.recursos.join('\n'))}</textarea></label>
+    <p class="muted" id="pe_anual"></p>
+    <div class="row" style="margin-top:8px"><button class="btn primary" id="pe_salvar">Salvar</button><button class="btn" id="pe_padrao">Voltar ao padrão</button><button class="btn" id="pe_fechar">Cancelar</button></div>`);
+  const anual = () => { const v = Number($('#pe_preco_mensal').value) || 0; $('#pe_anual').textContent = `Anual à vista fica ${brl(v * (p.preco_anual / p.preco_mensal))} (mesma regra de desconto atual).`; };
+  $('#pe_preco_mensal').oninput = anual; anual();
+  $('#pe_fechar').onclick = () => m.remove();
+  $('#pe_padrao').onclick = async () => { if (!confirm('Voltar este plano aos valores padrão?')) return; try { await api(`/admin/planos/${p.id}/restaurar`, { method:'POST' }); toast('Plano restaurado'); m.remove(); planos(); } catch (e) { toast(e.message); } };
+  $('#pe_salvar').onclick = async () => {
+    const body = { recursos: $('#pe_recursos').value.split('\n') };
+    for (const k of ['preco_mensal', 'implantacao', 'conversas_mes', 'agentes', 'numeros_whatsapp', 'limite_base_conhecimento']) body[k] = Number($('#pe_' + k).value);
+    for (const k of ['vendas', 'modelo_avancado']) body[k] = $('#pe_' + k).checked;
+    try { await api(`/admin/planos/${p.id}`, { method:'PUT', body }); toast('Plano atualizado'); m.remove(); planos(); } catch (e) { toast(e.message); }
+  };
 }
 
 $('#btnLogin').onclick = login; // Atenção: um handler on* que devolve false cancela a tecla; por isso as chaves (não digitar ficava bloqueado).

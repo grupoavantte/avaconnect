@@ -1,6 +1,7 @@
 // Agente de vendas do AVA Connect: catálogo, proposta, negociação com política, cobrança,
 // agenda de reuniões e cadência automática de follow-up. Do primeiro contato ao pagamento.
 import crypto from 'node:crypto';
+import { ocupacao, conflita, linksConvite, apiAgenda } from './agenda.js';
 import express from 'express';
 import { db, logActivity } from './db.js';
 import { sendText, sendTemplate } from './whatsapp.js';
@@ -10,7 +11,7 @@ import { criarCobranca, publicUrl, modoPagamento } from './payments.js';
 import { gerarMensagem } from './ai.js';
 import { pagina, esc, brl } from './report.js';
 import { efetivoDoContato } from './agents.js';
-import { telefonesAprovadores } from './auth.js';
+import { telefonesAprovadores, pode } from './auth.js';
 
 // ======================= Banco =======================
 const tenantCols = db.prepare('PRAGMA table_info(tenants)').all().map((c) => c.name);
@@ -102,6 +103,7 @@ CREATE TABLE IF NOT EXISTS appointments (
 );
 CREATE INDEX IF NOT EXISTS idx_appt ON appointments(tenant_id, inicio);
 `);
+if (!db.prepare('PRAGMA table_info(appointments)').all().some((c) => c.name === 'convite_token')) db.exec('ALTER TABLE appointments ADD COLUMN convite_token TEXT');
 
 // ======================= Utilitários =======================
 const novoToken = (p) => p + crypto.randomBytes(14).toString('hex');
@@ -456,50 +458,83 @@ export async function cobrancaVencida(charge) {
 }
 
 // ======================= Agenda =======================
-export function horariosLivres(tenant, qtd = 6, minAntecedenciaMin = 120) {
+/**
+ * Horários livres para reunião. Respeita o expediente, as reuniões já marcadas (com o intervalo entre elas),
+ * os bloqueios manuais e as agendas externas conectadas (Google, iPhone, Outlook).
+ * opcoes: { desde: 'AAAA-MM-DD', periodo: 'manha'|'tarde'|'noite', porDia: n (máx. de opções por dia) }
+ */
+export function horariosLivres(tenant, qtd = 6, minAntecedenciaMin = 120, opcoes = {}) {
   const dias = String(tenant.agenda_dias || '1,2,3,4,5').split(',').map(Number);
   const dur = Number(tenant.reuniao_minutos || 30);
+  const intervalo = Math.max(0, Number(tenant.agenda_intervalo_min || 0));
   const [hi, mi] = String(tenant.agenda_inicio || '09:00').split(':').map(Number);
   const [hf, mf] = String(tenant.agenda_fim || '17:00').split(':').map(Number);
-  const limite = fmtLocal(new Date(agoraBR().getTime() + minAntecedenciaMin * 60000));
-  const ocupados = db.prepare("SELECT inicio, fim FROM appointments WHERE tenant_id = ? AND status = 'agendada' AND inicio >= ?")
-    .all(tenant.id, limite.slice(0, 10));
+  let limite = fmtLocal(new Date(agoraBR().getTime() + minAntecedenciaMin * 60000));
+  if (opcoes.desde && /^\d{4}-\d{2}-\d{2}$/.test(opcoes.desde) && opcoes.desde + ' 00:00' > limite) limite = opcoes.desde + ' 00:00';
+  const faixa = { manha: [0, 12 * 60], tarde: [12 * 60, 18 * 60], noite: [18 * 60, 24 * 60] }[opcoes.periodo] || [0, 24 * 60];
+  const ocupados = ocupacao(tenant.id, limite);
+  const passo = Math.min(dur, 30) >= 15 ? Math.min(dur, 30) : 15; // grade de 30 em 30 (ou a duração, se menor)
   const out = [];
   const base = agoraBR(); base.setUTCHours(0, 0, 0, 0);
-  for (let d = 0; d < 21 && out.length < qtd; d++) {
+  for (let d = 0; d < 60 && out.length < qtd; d++) {
     const dia = new Date(base.getTime() + d * 864e5);
     if (!dias.includes(dia.getUTCDay())) continue;
-    for (let m = hi * 60 + mi; m + dur <= hf * 60 + mf && out.length < qtd; m += dur) {
+    let noDia = 0;
+    for (let m = hi * 60 + mi; m + dur <= hf * 60 + mf && out.length < qtd; m += passo) {
+      if (m < faixa[0] || m >= faixa[1]) continue;
       const ini = fmtLocal(new Date(dia.getTime() + m * 60000));
       const fim = fmtLocal(new Date(dia.getTime() + (m + dur) * 60000));
       if (ini < limite) continue;
-      if (ocupados.some((o) => ini < o.fim && fim > o.inicio)) continue;
+      if (conflita(ini, fim, ocupados, intervalo)) continue;
       out.push(ini);
+      if (opcoes.porDia && ++noDia >= opcoes.porDia) break;
     }
   }
   return out;
 }
 
-export async function agendarReuniao(ctx, { data_hora, assunto }) {
+/** Até `qtd` sugestões espalhadas: no máximo 1 de manhã e 1 à tarde por dia, nos próximos dias livres. */
+export function sugerirHorarios(tenant, qtd = 6, opcoes = {}) {
+  const todos = horariosLivres(tenant, 300, 120, opcoes);
+  const out = []; const usado = new Set();
+  for (const h of todos) {
+    const chave = h.slice(0, 10) + (Number(h.slice(11, 13)) < 12 ? 'm' : 't');
+    if (usado.has(chave)) continue;
+    usado.add(chave); out.push(h);
+    if (out.length >= qtd) break;
+  }
+  return out;
+}
+
+export async function agendarReuniao(ctx, { data_hora, assunto, remarcar }) {
   const { tenant, contact, conv } = ctx;
   const ini = String(data_hora || '').replace('T', ' ').slice(0, 16);
   if (!/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(ini)) return 'Formato de horário inválido. Use AAAA-MM-DDTHH:MM, escolhido de consultar_horarios.';
-  if (!horariosLivres(tenant, 400, 60).includes(ini)) {
-    return `Esse horário não está livre. Horários disponíveis: ${horariosLivres(tenant, 5).map(rotuloHorario).join('; ')}. Ofereça estas opções.`;
+  const anterior = db.prepare("SELECT * FROM appointments WHERE contact_id = ? AND status = 'agendada' AND inicio >= ? ORDER BY inicio LIMIT 1").get(contact.id, fmtLocal(agoraBR()));
+  if (anterior && anterior.inicio === ini) return `Essa reunião já está marcada para ${rotuloHorario(ini)}. Confirme ao cliente.`;
+  if (anterior && !remarcar) return `O cliente já tem reunião marcada para ${rotuloHorario(anterior.inicio)}. Pergunte se ele quer remarcar; se sim, chame agendar_reuniao com remarcar=true.`;
+  // A reunião antiga sai da agenda antes da checagem, para o próprio horário dela poder ser reaproveitado na remarcação.
+  if (anterior) db.prepare("UPDATE appointments SET status = 'remarcada' WHERE id = ?").run(anterior.id);
+  if (!horariosLivres(tenant, 2000, 60).includes(ini)) {
+    if (anterior) db.prepare("UPDATE appointments SET status = 'agendada' WHERE id = ?").run(anterior.id);
+    return `Esse horário não está livre (já tem compromisso ou está fora do expediente). Horários disponíveis: ${sugerirHorarios(tenant, 4).map(rotuloHorario).join('; ')}. Ofereça estas opções.`;
   }
+  if (anterior) db.prepare("UPDATE jobs SET status = 'cancelado' WHERE status = 'pendente' AND tipo = 'lembrete_reuniao' AND json_extract(payload, '$.appointment_id') = ?").run(anterior.id);
   const fim = fmtLocal(new Date(new Date(ini.replace(' ', 'T') + ':00Z').getTime() + Number(tenant.reuniao_minutos || 30) * 60000));
   const lead = garantirLead(tenant, contact, conv);
   const r = db.prepare('INSERT INTO appointments (tenant_id, contact_id, lead_id, inicio, fim, assunto) VALUES (?,?,?,?,?,?)')
-    .run(tenant.id, contact.id, lead.id, ini, fim, assunto || 'Reunião');
+    .run(tenant.id, contact.id, lead.id, ini, fim, assunto || anterior?.assunto || 'Reunião');
   logActivity(tenant.id, lead.id, `Reunião: ${assunto || ''} — ${rotuloHorario(ini)}`, { tipo: 'reuniao', autor: 'ia', vence_em: ini.replace(' ', 'T') });
   if (lead.etapa === 'novo') moverLead(lead, 'qualificado');
   cancelarJobsDoContato(contact.id, ['reengajar']);
   const inicioUTC = localParaUTC(ini);
   if (inicioUTC - Date.now() > 26 * 3600e3) agendarEm('lembrete_reuniao', { appointment_id: r.lastInsertRowid, contact_id: contact.id, quando: 'vespera' }, new Date(inicioUTC - 24 * 3600e3));
   if (inicioUTC - Date.now() > 2 * 3600e3) agendarEm('lembrete_reuniao', { appointment_id: r.lastInsertRowid, contact_id: contact.id, quando: '1h' }, new Date(inicioUTC - 3600e3));
-  await avisarResponsavel(tenant, `📅 Reunião marcada pela AVA: ${contact.nome || contact.telefone} — ${rotuloHorario(ini)}${assunto ? ` (${assunto})` : ''}.`);
-  return `Reunião confirmada para ${rotuloHorario(ini)} (horário de Brasília).` +
+  await avisarResponsavel(tenant, `📅 Reunião ${anterior ? 'remarcada' : 'marcada'} pela AVA: ${contact.nome || contact.telefone} — ${rotuloHorario(ini)}${anterior ? ` (antes: ${rotuloHorario(anterior.inicio)})` : ''}${assunto ? ` (${assunto})` : ''}.`);
+  const conv1 = linksConvite(tenant, { id: r.lastInsertRowid, inicio: ini, fim, assunto: assunto || anterior?.assunto || 'Reunião' });
+  return `Reunião ${anterior ? 'remarcada' : 'confirmada'} para ${rotuloHorario(ini)} (horário de Brasília).` +
     (tenant.reuniao_local ? ` Local/link: ${tenant.reuniao_local}. Envie o local/link ao cliente.` : '') +
+    ` Envie também este link para o cliente salvar na agenda dele (Google ou iPhone): ${conv1.pagina}` +
     ' Confirme ao cliente e diga que ele vai receber um lembrete antes.';
 }
 
@@ -630,7 +665,7 @@ export function agendarReengajamento(tenant, contact) {
 }
 
 // ======================= Ferramentas da IA =======================
-const AGENDA_TOOLS = ['consultar_horarios', 'agendar_reuniao'];
+const AGENDA_TOOLS = ['consultar_horarios', 'agendar_reuniao', 'cancelar_reuniao'];
 export function ferramentasVendas(tenant) {
   if (!tenant.vendas_ativo && !tenant._so_agenda) return [];
   const h = tenant._habilidades;
@@ -677,20 +712,29 @@ function todasFerramentasVendas() {
     },
     {
       name: 'consultar_horarios',
-      description: 'Lista os próximos horários livres na agenda para reunião, visita ou demonstração.',
-      input_schema: { type: 'object', properties: {}, required: [] },
+      description: 'Lista horários realmente livres na agenda (já desconta reuniões marcadas, bloqueios e as agendas Google/iPhone conectadas). Use antes de oferecer qualquer horário.',
+      input_schema: { type: 'object', properties: {
+        a_partir_de: { type: 'string', description: 'Opcional. AAAA-MM-DD, quando o cliente pede um dia ou semana específicos' },
+        periodo: { type: 'string', enum: ['manha', 'tarde', 'noite'], description: 'Opcional. Preferência do cliente' },
+      }, required: [] },
     },
     {
       name: 'agendar_reuniao',
-      description: 'Marca a reunião num horário livre (escolhido pelo cliente entre os de consultar_horarios).',
+      description: 'Marca a reunião num horário livre (escolhido pelo cliente entre os de consultar_horarios). Para mudar uma reunião já marcada, use remarcar=true.',
       input_schema: {
         type: 'object',
         properties: {
           data_hora: { type: 'string', description: 'AAAA-MM-DDTHH:MM, horário de Brasília' },
           assunto: { type: 'string', description: 'Ex.: Demonstração do produto' },
+          remarcar: { type: 'boolean', description: 'true quando o cliente quer trocar o horário da reunião que já tem' },
         },
         required: ['data_hora'],
       },
+    },
+    {
+      name: 'cancelar_reuniao',
+      description: 'Cancela a próxima reunião marcada do cliente, quando ele pedir para cancelar (não use para remarcar).',
+      input_schema: { type: 'object', properties: { motivo: { type: 'string' } }, required: [] },
     },
     {
       name: 'enviar_email',
@@ -728,12 +772,20 @@ export async function executarFerramentaVendas(ctx, nome, input) {
     return 'Link de pagamento enviado ao cliente. Não repita o link. Agradeça em uma frase e diga que você avisa quando o pagamento cair.';
   }
   if (nome === 'consultar_horarios') {
-    const hs = horariosLivres(tenant, 6);
-    if (!hs.length) return 'Sem horários livres nas próximas semanas. Use agendar_retorno.';
+    const hs = sugerirHorarios(tenant, 6, { desde: input?.a_partir_de, periodo: input?.periodo });
+    if (!hs.length) return input?.a_partir_de || input?.periodo ? 'Sem horários livres nesse dia/período. Chame consultar_horarios sem filtro e ofereça as opções.' : 'Sem horários livres nas próximas semanas. Use agendar_retorno.';
     return 'Horários livres (Brasília): ' + hs.map((h) => `${rotuloHorario(h)} [${h.replace(' ', 'T')}]`).join('; ') +
       '. Ofereça 2 ou 3 opções ao cliente e, quando ele escolher, chame agendar_reuniao com o valor entre colchetes.';
   }
   if (nome === 'agendar_reuniao') return agendarReuniao(ctx, input);
+  if (nome === 'cancelar_reuniao') {
+    const a = db.prepare("SELECT * FROM appointments WHERE contact_id = ? AND status = 'agendada' AND inicio >= ? ORDER BY inicio LIMIT 1").get(contact.id, fmtLocal(agoraBR()));
+    if (!a) return 'O cliente não tem reunião marcada.';
+    db.prepare("UPDATE appointments SET status = 'cancelada' WHERE id = ?").run(a.id);
+    db.prepare("UPDATE jobs SET status = 'cancelado' WHERE status = 'pendente' AND tipo = 'lembrete_reuniao' AND json_extract(payload, '$.appointment_id') = ?").run(a.id);
+    await avisarResponsavel(tenant, `❌ Reunião cancelada pelo cliente: ${contact.nome || contact.telefone} — ${rotuloHorario(a.inicio)}${input?.motivo ? ` (${input.motivo})` : ''}.`);
+    return `Reunião de ${rotuloHorario(a.inicio)} cancelada. Confirme ao cliente e pergunte se ele quer marcar outro dia.`;
+  }
   if (nome === 'enviar_email') {
     const lead = garantirLead(tenant, contact, conv);
     const to = (input.email || lead.email || '').trim();
@@ -771,7 +823,7 @@ export function contextoVendas(contactId) {
 export function promptVendas(tenant) {
   const dias = String(tenant.agenda_dias || '').split(',').map((d) => SEMANA[Number(d)]).filter(Boolean).join(', ');
   if (!tenant.vendas_ativo && tenant._so_agenda) return `
-Agenda: para marcar reunião, visita ou demonstração, chame consultar_horarios, ofereça 2 ou 3 opções e marque com agendar_reuniao. Atendimento: ${dias || 'dias úteis'}, ${tenant.agenda_inicio} às ${tenant.agenda_fim}.`;
+Agenda: para marcar reunião, visita ou demonstração, chame consultar_horarios (pode filtrar por dia e período), ofereça 2 ou 3 opções e marque com agendar_reuniao. Nunca ofereça horário que não veio de consultar_horarios: a agenda já desconta reuniões, bloqueios e compromissos do Google/iPhone. Para trocar o horário use agendar_reuniao com remarcar=true; para desmarcar, cancelar_reuniao. Atendimento: ${dias || 'dias úteis'}, ${tenant.agenda_inicio} às ${tenant.agenda_fim}.`;
   if (!tenant.vendas_ativo) return '';
   return `
 Você é também a VENDEDORA da empresa: conduz o cliente do primeiro contato até o pagamento.
@@ -930,13 +982,14 @@ export function vendasRouter(canSee, adminOnly) {
     res.json(db.prepare(`SELECT a.*, ct.nome contato_nome, ct.telefone FROM appointments a JOIN contacts ct ON ct.id = a.contact_id
       WHERE a.tenant_id = ? AND a.inicio >= date('now','-30 days') ORDER BY a.inicio LIMIT 300`).all(req.params.id)); });
   r.post('/appointments/:id/status', (req, res) => { const a = dono(req, res, 'appointments'); if (!a) return;
-    const s = req.body?.status; if (!['agendada', 'realizada', 'cancelada', 'faltou'].includes(s)) return res.status(400).json({ erro: 'Status inválido' });
+    const s = req.body?.status; if (!['agendada', 'realizada', 'cancelada', 'faltou', 'remarcada'].includes(s)) return res.status(400).json({ erro: 'Status inválido' });
     db.prepare('UPDATE appointments SET status = ? WHERE id = ?').run(s, a.id);
     if (s !== 'agendada') db.prepare("UPDATE jobs SET status = 'cancelado' WHERE status = 'pendente' AND tipo = 'lembrete_reuniao' AND json_extract(payload, '$.appointment_id') = ?").run(a.id);
     res.json({ ok: true }); });
   r.get('/tenants/:id/horarios', (req, res) => { if (!tenantOk(req, res)) return;
     const t = db.prepare('SELECT * FROM tenants WHERE id = ?').get(req.params.id);
-    res.json(horariosLivres(t, 8).map((h) => ({ inicio: h, rotulo: rotuloHorario(h) }))); });
+    res.json(sugerirHorarios(t, 8).map((h) => ({ inicio: h, rotulo: rotuloHorario(h) }))); });
+  apiAgenda(r, tenantOk, (req) => pode(req.user, 'configurar'));
 
   // Indicadores de vendas do mês
   r.get('/tenants/:id/vendas-stats', (req, res) => { if (!tenantOk(req, res)) return;

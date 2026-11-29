@@ -9,6 +9,8 @@ import { rotasGrupo } from './grupo/site.js';
 import crypto from 'node:crypto';
 import { db, newToken, getUsage, currentMonth, publicTenant } from './db.js';
 import { PLANS, getPlan , MESES_PAGOS_ANUAL, cicloValido, GARANTIA_DIAS } from './plans.js';
+import { salvarAjuste, restaurarPadrao, padraoDo } from './planos-admin.js';
+import { rotasAgenda, iniciarSincronizacao } from './agenda.js';
 import { handleIncoming, humanReply } from './engine.js';
 import { parseWebhook, validSignature, anotarStatusComErro } from './whatsapp.js';
 import { AI_MODE } from './ai.js';
@@ -22,7 +24,7 @@ import { listaSegmentos } from './segmentos.js';
 import { rotasPublicasLoja, lojaRouter } from './loja.js';
 import { metaRouter } from './meta.js';
 import { garantirAvantte } from './seed.js';
-import { rotasSeo } from './seo.js';
+import { rotasSeo, limparCacheSite } from './seo.js';
 import { rotasCanais, canaisRouter } from './canais.js';
 import { rotasArquivos, arquivosRouter } from './arquivos.js';
 import { fichaRouter } from './ficha.js';
@@ -78,6 +80,7 @@ app.get('/api/public/site', (_req, res) => {
 app.get('/api/public/segmentos', (_req, res) => res.set('cache-control', 'public, max-age=300').json(listaSegmentos()));
 
 app.use(express.urlencoded({ extended: false }));
+rotasAgenda(app);   // /agenda/TOKEN.ics (feed para Google/iPhone) e /agenda/convite/TOKEN (convite do cliente)
 rotasPublicas(app); // /proposta/:token, /proposta/:token/aceitar, /obrigado/:token
 rotasAuth(app);     // /api/auth/login, /api/auth/esqueci, /convite/:token
 
@@ -206,7 +209,13 @@ api.get('/admin/cobranca-teste/:token', adminOnly, (req, res) => {
   c ? res.json(c) : res.sendStatus(404);
 });
 api.get('/diag/whatsapp', adminOnly, async (_req, res) => { const { errosRecentes } = await import('./whatsapp.js'); res.json(errosRecentes); });
-api.get('/plans', (_req, res) => res.json(Object.values(PLANS)));
+api.get('/plans', (req, res) => res.json(Object.values(PLANS).map((p) => (req.user?.admin ? { ...p, padrao: padraoDo(p.id) } : p))));
+api.put('/admin/planos/:id', adminOnly, (req, res) => {
+  const r = salvarAjuste(req.params.id, req.body || {}, req.user?.email || req.user?.nome);
+  if (!r.erro) limparCacheSite();
+  r.erro ? res.status(400).json(r) : res.json(r);
+});
+api.post('/admin/planos/:id/restaurar', adminOnly, (req, res) => { const r = restaurarPadrao(req.params.id); if (!r.erro) limparCacheSite(); r.erro ? res.status(400).json(r) : res.json(r); });
 
 api.get('/overview', (req, res) => {
   const where = req.user.admin ? '' : 'WHERE t.id = ' + Number(req.user.tenantId);
@@ -242,10 +251,10 @@ const ADMIN_FIELDS = ['plano', 'status', 'wa_phone_number_id', 'wa_token', 'diag
 EDITABLE.push('diagnostico_ativo', 'diagnostico_preco', 'link_agendamento', 'consultoria_descricao', 'wa_template_followup');
 // Agente de vendas
 EDITABLE.push('vendas_ativo', 'desconto_max', 'desconto_avista', 'parcelas_max', 'validade_proposta_dias', 'condicoes_pagamento', 'frete_info',
-  'pos_venda_mensagem', 'email_remetente_nome', 'email_resposta', 'agenda_dias', 'agenda_inicio', 'agenda_fim', 'reuniao_minutos', 'reuniao_local',
+  'pos_venda_mensagem', 'email_remetente_nome', 'email_resposta', 'agenda_dias', 'agenda_inicio', 'agenda_fim', 'reuniao_minutos', 'reuniao_local', 'agenda_intervalo_min',
   'cadencia_ativa', 'wa_template_reengajar', 'asaas_api_key', 'asaas_webhook_token');
 EDITABLE.push('segmento', 'cidade', 'site', 'onboarding_concluido');
-const NUMERICOS = ['desconto_max', 'desconto_avista', 'parcelas_max', 'validade_proposta_dias', 'reuniao_minutos'];
+const NUMERICOS = ['desconto_max', 'desconto_avista', 'parcelas_max', 'validade_proposta_dias', 'reuniao_minutos', 'agenda_intervalo_min'];
 
 function validateTenant(body, plano) {
   if (body.plano && !PLANS[body.plano]) return 'Plano inválido';
@@ -432,4 +441,4 @@ app.get('*', (_req, res) => res.sendFile(path.resolve('public/index.html')));
 
 garantirAvantte();
 iniciarAgendador();
-app.listen(PORT, () => console.log(`AVA Connect rodando na porta ${PORT} — IA: ${AI_MODE} — pagamentos: ${PAY_MODE}`));
+app.listen(PORT, () => { iniciarSincronizacao(); console.log(`AVA Connect rodando na porta ${PORT} — IA: ${AI_MODE} — pagamentos: ${PAY_MODE}`); });

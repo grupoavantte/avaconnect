@@ -25,9 +25,9 @@ const me = (await call('/api/me', { token: TK })).data;
 check(me.papel === 'dono' && me.tenantId === tid, 'cliente entra como dono da própria empresa');
 let sx = (await call(`/api/tenants/${tid}/situacao`, { token: TK })).data;
 check(sx.status === 'pendente' && sx.pagamento_pendente.valor === 1490 + 897, 'conta pendente com total de implantação + 1ª parcela');
-check((await call(`/api/tenants/${tid}/agents`, { token: TK })).data[0].habilidades.includes('vendas'), 'agente de vendas criado no Profissional');
-const sim = (await call(`/api/tenants/${tid}/simulate`, { method: 'POST', token: TK, body: { texto: 'Oi', telefone: 'sim-cad' } })).data;
-check(sim.respostas.length >= 1, 'simulador funciona antes de pagar');
+const travado = await call(`/api/tenants/${tid}/agents`, { token: TK });
+check(travado.status === 402 && travado.data.pendente, 'antes de pagar, a plataforma fica travada no checkout');
+check((await call(`/api/tenants/${tid}/simulate`, { method: 'POST', token: TK, body: { texto: 'Oi', telefone: 'sim-cad' } })).status === 402, 'simulador travado antes de pagar');
 const wh = await fetch(BASE + '/webhooks/whatsapp', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
 check(wh.status === 200, 'webhook do WhatsApp segue ok');
 
@@ -40,6 +40,9 @@ const pg = await fetch(`${BASE}/pagar/${tokCob}/simular`, { method: 'POST', redi
 check(pg.status === 302 && pg.headers.get('location').includes('/obrigado/'), 'pagamento simulado');
 sx = (await call(`/api/tenants/${tid}/situacao`, { token: TK })).data;
 check(sx.status === 'ativo' && sx.assinatura && sx.proximo_vencimento, 'conta ativada e assinatura mensal registrada');
+check((await call(`/api/tenants/${tid}/agents`, { token: TK })).data[0].habilidades.includes('vendas'), 'depois do pagamento a plataforma abre (agente de vendas do Profissional)');
+const sim = (await call(`/api/tenants/${tid}/simulate`, { method: 'POST', token: TK, body: { texto: 'Oi', telefone: 'sim-cad' } })).data;
+check(sim.respostas.length >= 1, 'simulador funciona depois de pagar');
 check((await fetch(`${BASE}/obrigado/${tokCob}`).then((x) => x.text())).includes('Conta ativada'), 'página de obrigado leva ao painel');
 lead = (await call(`/api/tenants/${avt.id}/leads`)).data.find((l) => l.email === base.email);
 check(lead.etapa === 'fechado', 'venda fechada no CRM da Avantte');
@@ -68,8 +71,8 @@ check((await call(`/api/tenants/${tid}/conversations`, { token: TK })).status ==
 const segs = (await call('/api/public/segmentos', { token: null })).data;
 check(segs.length >= 10 && segs.some((x) => x.id === 'saude' && x.tem_regras), 'lista pública de segmentos');
 const r2 = await cad({ ...base, email: `loja${s}@x.com`, segmento: 'comercio', plano: 'essencial' });
-const ag2 = (await call(`/api/tenants/${r2.data.tenant_id}/agents`, { token: r2.data.token })).data[0];
+const ag2 = (await call(`/api/tenants/${r2.data.tenant_id}/agents`)).data[0];
 check(ag2.instrucoes.includes('vendedora de loja') && !ag2.habilidades.includes('vendas'), 'cadastro aplica o modelo do segmento (respeitando o plano)');
-check((await call(`/api/tenants/${r2.data.tenant_id}/segmento`, { method: 'POST', token: r2.data.token, body: { segmento: 'xyz' } })).status === 400, 'segmento inválido recusado');
+check((await call(`/api/tenants/${r2.data.tenant_id}/segmento`, { method: 'POST', body: { segmento: 'xyz' } })).status === 400, 'segmento inválido recusado');
 
 console.log(`\n${ok} verificações do cadastro passaram.`);
