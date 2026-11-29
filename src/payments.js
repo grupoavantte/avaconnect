@@ -23,7 +23,7 @@ export async function asaas(path, body, key = KEY) {
 export async function criarCobrancaDiagnostico(tenant, diag, { retorno } = {}) {
   if (PAY_MODE === 'teste' && !SIMULADO_LIBERADO) throw new Error('Asaas não configurado');
   if (PAY_MODE === 'teste') return { ref: `teste-${diag.id}`, url: `${publicUrl()}/pagar/${diag.token}` };
-  const link = await asaas('/paymentLinks', {
+  const dados = {
     name: `Diagnóstico Empresarial — ${tenant.nome}`,
     description: 'Relatório completo do diagnóstico: situação das 10 áreas, melhorias e plano de 90 dias.',
     value: Number(diag.valor),
@@ -33,7 +33,15 @@ export async function criarCobrancaDiagnostico(tenant, diag, { retorno } = {}) {
     externalReference: diag.token,
     notificationEnabled: false,
     callback: { successUrl: retorno || `${publicUrl()}/relatorio/${diag.token}`, autoRedirect: true },
-  });
+  };
+  let link;
+  try { link = await asaas('/paymentLinks', dados); }
+  catch (e) {
+    // O Asaas recusa a URL de retorno quando o domínio dela não é o cadastrado na conta: cria o link sem retorno automático.
+    console.error('[pagamento] link com retorno recusado, tentando sem retorno:', e.message);
+    delete dados.callback;
+    link = await asaas('/paymentLinks', dados);
+  }
   return { ref: link.id, url: link.url };
 }
 

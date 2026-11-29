@@ -152,13 +152,13 @@ catch(e){passo('dados');erro(e.message+'. Tente de novo.');}}})();</script>`;
     if (d.pagamento_url) return res.redirect(303, d.pagamento_url);
     const t = db.prepare('SELECT * FROM tenants WHERE id = ?').get(d.tenant_id);
     try {
-      const { ref, url: link } = await criarCobrancaDiagnostico(t, d, { retorno: url(`/diagnostico/relatorio/${d.token}`) });
+      const { ref, url: link } = await criarCobrancaDiagnostico(t, d);
       db.prepare('UPDATE diagnostics SET pagamento_ref = ?, pagamento_url = ? WHERE id = ?').run(ref, link, d.id);
       res.redirect(303, link);
     } catch (e) {
       console.error('[diagnostico-web] cobrança', e.message);
       res.status(502).type('html').send(h.pagina({ rota: '/diagnostico', titulo: 'Pagamento indisponível', descricao: '', noindex: true,
-        corpo: `<div class="top"><div class="hero"><div><h1>Não conseguimos abrir o pagamento agora.</h1><p class="lead">Tente de novo em alguns minutos ou fale com a gente em ${esc(h.EMPRESA.email)}.</p><a class="btn" href="/diagnostico/resultado/${d.token}">Voltar ao resultado</a></div></div></div>` }));
+        corpo: `<div class="top"><div class="hero"><div><h1>Não conseguimos abrir o pagamento agora.</h1><p class="lead">Tente de novo em alguns minutos ou fale com a gente em ${esc(h.EMPRESA.email)}.</p><p style="font-size:12px;color:#8A94A6">Código: ${esc(String(e.message || '').replace(/[\w.-]+@[\w.-]+/g, '').slice(0, 160))}</p><a class="btn" href="/diagnostico/resultado/${d.token}">Voltar ao resultado</a></div></div></div>` }));
     }
   }
 

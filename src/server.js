@@ -90,6 +90,8 @@ const diagByToken = (t) => db.prepare('SELECT * FROM diagnostics WHERE token = ?
 app.get('/relatorio/:token', (req, res) => {
   const d = diagByToken(req.params.token);
   if (!d) return res.status(404).send('Relatório não encontrado.');
+  // Diagnóstico feito no site do grupo: o retorno do pagamento cai aqui e segue para o relatório no site do grupo.
+  if (d.origem === 'site') return res.redirect(303, `${(process.env.GRUPO_URL || 'https://grupoavantte.com.br').replace(/\/$/, '')}/diagnostico/relatorio/${d.token}`);
   const tenant = db.prepare('SELECT * FROM tenants WHERE id = ?').get(d.tenant_id);
   const contact = db.prepare('SELECT * FROM contacts WHERE id = ?').get(d.contact_id);
   res.set('cache-control', 'no-store').send(paginaRelatorio(d, tenant, contact));
