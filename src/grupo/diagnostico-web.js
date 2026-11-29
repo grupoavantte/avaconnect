@@ -88,7 +88,7 @@ export function criarDiagnosticoWeb(h) {
 <label>Empresa<input name="empresa" autocomplete="organization" required maxlength="160"></label>
 <label>E-mail<input name="email" type="email" autocomplete="email" required maxlength="160" placeholder="voce@empresa.com.br"></label>
 <label>WhatsApp<input name="whatsapp" type="tel" inputmode="tel" autocomplete="tel" required maxlength="20" placeholder="(11) 99999-9999"></label>
-<label class="ok"><input type="checkbox" name="consentimento" value="sim" checked><span>Autorizo o uso das respostas para o diagnóstico e o envio do resultado por e-mail, conforme a <a href="https://avaconnect.com.br/privacidade">política de privacidade</a>.</span></label>
+<label class="ok"><input type="checkbox" name="consentimento" value="sim" required><span>Autorizo o uso das respostas para o diagnóstico e o envio do resultado por e-mail, conforme a <a href="https://avaconnect.com.br/privacidade">política de privacidade</a>.</span></label>
 <input class="hp" name="_hp" tabindex="-1" autocomplete="off" aria-hidden="true"><p class="dg-erro" aria-live="polite"></p>
 <button class="btn" type="submit">Começar o diagnóstico</button><p style="font-size:12px;color:#46546B;margin:6px 0 0">Cerca de 30 perguntas rápidas, de um toque. Dá para continuar depois de onde parou.</p></form></div></div></div>
 <div id="qz" hidden><div class="qz-in">
@@ -143,13 +143,13 @@ $('.qz-card').hidden=true;$('.qz-fim').hidden=false;$('.qz-fim-t').textContent=A
 $('.qz-fim-p').textContent=(imp.length?'Impacto estimado nesta área: R$ '+Math.round(imp[0].valor).toLocaleString('pt-BR')+' por ano. ':'')+(crit?crit+(crit>1?' pontos que pedem atenção.':' ponto que pede atenção.'):'Nenhum ponto crítico aqui.');
 $('.qz-prox').textContent='Próxima: '+A.find(a=>a.id===prox).nome+' →';$('.qz-prox').onclick=mostrar;areasBarra(prox);}
 $('.qz-seguir').onclick=avancar;
-$('.qz-voltar').onclick=()=>{clearTimeout(tmr);if(st.i>0){st.i--;salvar();mostrar();}else{qz.hidden=true;document.body.style.overflow='';}};
+$('.qz-voltar').onclick=()=>{clearTimeout(tmr);if(st.i>0){st.i--;salvar();mostrar();}else{qz.hidden=true;document.body.style.overflow='';document.body.classList.remove('qz-on');}};
 const erro=(t)=>f.querySelector('.dg-erro').textContent=t||'';
 if(st.dados){['nome','empresa','email','whatsapp'].forEach(c=>{if(st.dados[c])f.elements[c].value=st.dados[c]});if(st.i>0)f.querySelector('button[type=submit]').textContent='Continuar de onde parei';}
 f.onsubmit=(e)=>{e.preventDefault();const d=Object.fromEntries(new FormData(f));
 for(const c of ['nome','empresa','email','whatsapp'])if(!String(d[c]||'').trim()){erro('Preencha todos os campos para começar.');return;}
-if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(d.email)){erro('Confira o e-mail.');return;}if(String(d.whatsapp).replace(/\\D/g,'').length<10){erro('Confira o WhatsApp com DDD.');return;}
-erro('');st.dados=d;salvar();qz.hidden=false;document.body.style.overflow='hidden';mostrar();try{fbq&&fbq('track','InitiateCheckout',{content_name:'Diagnóstico'})}catch(x){}};
+if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(d.email)){erro('Confira o e-mail.');return;}if(String(d.whatsapp).replace(/\\D/g,'').length<10){erro('Confira o WhatsApp com DDD.');return;}if(!d.consentimento){erro('Marque a autorização para receber o resultado por e-mail.');return;}
+erro('');st.dados=d;salvar();qz.hidden=false;document.body.style.overflow='hidden';document.body.classList.add('qz-on');mostrar();try{fbq&&fbq('track','InitiateCheckout',{content_name:'Diagnóstico'})}catch(x){}};
 async function enviar(){$('.qz-card').hidden=true;$('.qz-fim').hidden=true;$('.qz-envio').hidden=false;$('.qz-barra i').style.width='100%';
 try{const x=await fetch('/diagnostico/enviar',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({dados:st.dados,respostas:st.r})});const j=await x.json();
 if(!x.ok)throw new Error(j.erro||'Falha');try{fbq&&fbq('track','Lead',{content_name:'Diagnóstico'})}catch(e){}try{localStorage.removeItem(K)}catch(e){}location.href=j.url;}

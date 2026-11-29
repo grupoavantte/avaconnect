@@ -63,7 +63,7 @@ export const PRODUTOS_AVA = [
     dores: ['Folha de ponto em papel ou em planilha', 'Horas extras descobertas só no fechamento', 'Ponto batido por um colega', 'Horas perdidas conferindo a jornada todo mês'],
     passos: [['Registro pelo rosto', 'No totem, sem digitar nada. Equipe externa pode marcar pelo próprio celular, com registro do local.'], ['Espelho fechado pela IA', 'Horas extras e banco de horas calculados para o fechamento do mês.'], ['Avisos no WhatsApp', 'O gestor recebe atrasos, faltas e horas extras no próprio WhatsApp.']],
     incluso: ['Totem entregue pronto e instalado pela Avantte', 'Reconhecimento facial com consentimento (LGPD)', 'Marcação pelo celular para equipe externa', 'Espelho do mês, horas extras e banco de horas', 'Avisos ao gestor pelo WhatsApp', 'Integração com o AVA Manager'],
-    faq: [['Preciso comprar relógio de ponto?', 'Não. O totem AVA Ponto é entregue pronto e instalado pela equipe Avantte.'], ['E a Portaria 671?', 'O AVA Ponto está em adequação à Portaria 671 (REP-P); a proposta informa a situação e a data de liberação.'], ['Como é o preço?', 'Sob proposta, pelo número de funcionários.']] },
+    faq: [['Preciso comprar relógio de ponto?', 'Não. O totem AVA Ponto é entregue pronto e instalado pela equipe Avantte.'], ['Como é o preço?', 'Sob proposta, pelo número de funcionários.']] },
 ];
 
 // As três frentes que organizam os produtos na página inicial e no índice.

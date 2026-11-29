@@ -68,7 +68,7 @@ function pagina({ rota, titulo, descricao, corpo, schema = [], noindex = false, 
   const chat = tokenChatAvantte();
   const gsc = process.env.GRUPO_GOOGLE_VERIFICATION; const bing = process.env.GRUPO_BING_VERIFICATION; const ga = (process.env.GRUPO_GA4_ID || '').replace(/[^A-Z0-9-]/gi, '');
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${esc(titulo)}</title><meta name="description" content="${esc(descricao)}"><link rel="canonical" href="${esc(url)}">
+<title>${esc(titulo.length > 65 ? titulo.replace(/ \| Grupo Avantte$/, '') : titulo)}</title><meta name="description" content="${esc(descricao)}"><link rel="canonical" href="${esc(url)}">
 <meta name="robots" content="${noindex ? 'noindex,follow' : 'index,follow,max-image-preview:large'}">
 <meta property="og:type" content="website"><meta property="og:locale" content="pt_BR"><meta property="og:site_name" content="Grupo Avantte">
 <meta property="og:title" content="${esc(titulo)}"><meta property="og:description" content="${esc(descricao)}"><meta property="og:url" content="${esc(url)}">
@@ -109,7 +109,7 @@ function formulario({ origem, titulo = 'Fale com um especialista', botao = 'Quer
 <label>Empresa<input name="empresa" autocomplete="organization" maxlength="160"></label>
 ${extra}
 <label>Qual é o seu principal desafio? (opcional)<textarea rows="2" name="mensagem" maxlength="1000">${esc(mensagem)}</textarea></label>
-<label class="ok"><input type="checkbox" name="consentimento" value="sim" checked><span>Autorizo o contato pelo WhatsApp e por e-mail, conforme a <a href="${AVA}/privacidade">política de privacidade</a>.</span></label>
+<label class="ok"><input type="checkbox" name="consentimento" value="sim" required><span>Autorizo o contato pelo WhatsApp e por e-mail, conforme a <a href="${AVA}/privacidade">política de privacidade</a>.</span></label>
 <input class="hp" name="_hp" tabindex="-1" autocomplete="off" aria-hidden="true">
 <input type="hidden" name="origem" value="${esc(origem)}"><input type="hidden" name="_next" value="${BASE()}/obrigado">
 <input type="hidden" name="utm_source"><input type="hidden" name="utm_medium"><input type="hidden" name="utm_campaign"><input type="hidden" name="utm_content"><input type="hidden" name="gclid"><input type="hidden" name="fbclid">
@@ -221,7 +221,7 @@ function indiceProdutos() {
 <section class="sec"><div class="eyebrow">O caminho do resultado</div><h2>Do primeiro anúncio ao pagamento recebido.</h2>${ciclo()}</section>
 <section class="sec" id="frentes"><div class="eyebrow">Três frentes</div><h2>Escolha por onde começar.</h2>${frentesHtml()}</section>
 <section class="sec" id="todos"><h2>Todas as soluções</h2><div class="grid">${PRODUTOS_AVA.map((sv) => `<a class="card card-cta" href="/solucoes/${sv.slug}" style="text-decoration:none;color:#0E1B2E">${logoProd(sv.logo)}<h3>${esc(sv.nome)}</h3><p>${esc(sv.cardTxt)}</p><b>${esc(sv.botao)} →</b></a>`).join('')}</div></section>${cta()}`;
-  return pagina({ rota: '/solucoes', titulo: 'Soluções AVA: atendimento, crédito, cobrança, gestão e marketing com IA | Grupo Avantte', descricao: fam.desc, corpo,
+  return pagina({ rota: '/solucoes', titulo: 'Soluções AVA com IA: atendimento, crédito e gestão | Grupo Avantte', descricao: fam.desc, corpo,
     schema: [crumbLd([['Início', '/'], ['Soluções', '/solucoes']]), { '@type': 'ItemList', itemListElement: PRODUTOS_AVA.map((i, n) => ({ '@type': 'ListItem', position: n + 1, url: `${BASE()}/solucoes/${i.slug}`, name: i.nome })) }] });
 }
 
@@ -271,8 +271,8 @@ ${produtos(['talk', 'cred', 'manager', 'growth', 'ponto'])}</section>
 <section class="sec" id="divisoes"><div class="eyebrow">Um grupo, duas divisões</div><h2>Quem pensa a gestão e quem constrói a tecnologia, trabalhando juntos.</h2>
 <div class="split"><a class="big card" href="/consultoria" style="color:#0E1B2E">${PRODUTOS.consultoria.svg}<h3>Avantte Consultoria e Assessoria</h3><p>Diagnóstico, plano e implantação: organizamos gestão, vendas, finanças e processos e acompanhamos até o resultado aparecer.</p><b style="color:#077468">Conhecer a consultoria →</b></a>
 <a class="big dark" href="/ava-connect" style="color:#fff">${PRODUTOS.talk.svg}<h3>AVA Connect</h3><p>A divisão de tecnologia do grupo. Desenvolve a AVA e as soluções que fazem o trabalho repetitivo da operação.</p><b style="color:#12D8C4">Conhecer a AVA Connect →</b></a></div></section>
-<section class="sec" id="contato"><div class="duo"><div><div class="eyebrow">Fale com a gente</div><h2>Conte onde a sua empresa trava. A gente mostra o caminho.</h2>${faqHtml(HOME_FAQ)}</div>${formulario({ origem: 'home' })}</div></section>${cta('Comece pelo diagnóstico: descubra em 5 minutos onde a sua empresa trava.')}`;
-  return pagina({ rota: '/', titulo: 'Grupo Avantte | Transformação de empresas com gestão, método e tecnologia',
+<section class="sec" id="contato"><div class="duo"><div><div class="eyebrow">Fale com a gente</div><h2>Conte onde a sua empresa trava. A gente mostra o caminho.</h2>${faqHtml(HOME_FAQ)}</div>${formulario({ origem: 'home' })}</div></section>${cta('Comece pelo diagnóstico: descubra em 8 minutos onde a sua empresa trava.')}`;
+  return pagina({ rota: '/', titulo: 'Grupo Avantte | Transformação de empresas com gestão e método',
     descricao: 'O Grupo Avantte transforma empresas: organiza gestão, vendas, crédito e caixa e implanta na operação, usando a inteligência artificial como ferramenta. Diagnóstico grátis.', corpo, schema: [faqLd(HOME_FAQ)] });
 }
 

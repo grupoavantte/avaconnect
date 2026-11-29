@@ -136,4 +136,6 @@ details{padding:10px 14px}summary{font-size:14.5px}
 .frente .foto-card{aspect-ratio:16/8}
 .foto-card img{object-position:50% 25%}
 @media (max-width:640px){.foto-band,.foto-band.solta{margin-top:20px}.foto-band .foto{aspect-ratio:16/9}}
+body.qz-on #ava-chat{display:none!important}
+@media (max-width:640px){.links .btn{order:-1;margin-right:4px}.links{scrollbar-width:none}.links::-webkit-scrollbar{display:none}}
 `;
