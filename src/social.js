@@ -3,12 +3,16 @@
 // Etapa 2b: mensagens do Direct e do Messenger entram no mesmo atendimento do WhatsApp (mesma IA, CRM e loja)
 //           e a resposta volta pela Meta, dentro da janela de 24h. Contas não conectadas continuam sendo descartadas.
 // Comentários e gatilhos: etapa 2d.
+// Etapa 2c: conectar as contas pelo painel (login da Meta), token cifrado, renovação automática e alerta.
 import crypto from 'node:crypto';
+import express from 'express';
 import { db, logActivity } from './db.js';
 import { handleIncoming } from './engine.js';
-import { garantirLead } from './vendas.js';
+import { garantirLead, avisarResponsavel } from './vendas.js';
 import { telefoneNoTexto, contatoDoWhatsapp, unirContatos } from './canais.js';
-import { canalSocial } from './ganchos.js';
+import { canalSocial, periodicas } from './ganchos.js';
+import { pode } from './auth.js';
+import { publicUrl } from './payments.js';
 
 // ---------- Estrutura (só tabelas novas) ----------
 db.exec(`
@@ -120,8 +124,45 @@ const API = (rede) => (rede === 'instagram' ? `https://graph.instagram.com/${V}`
 const NOME_REDE = { instagram: 'Instagram', facebook: 'Facebook' };
 const JANELA_MS = 23.5 * 3600e3; // a Meta dá 24h; deixamos uma folga
 
-// O token fica só no banco e nunca vai para log. (A cifra com chave própria entra junto da conexão pelo painel, etapa 2c.)
-const tokenDaConta = (conta) => conta.token;
+// ---------- Cifra do token (AES-256-GCM, chave só no Render) ----------
+const chaveCifra = () => {
+  const k = process.env.SOCIAL_TOKEN_KEY;
+  return k && k.length >= 16 ? crypto.createHash('sha256').update('ava-social-token:' + k).digest() : null;
+};
+export const cifraPronta = () => !!chaveCifra();
+export function cifrarToken(texto) {
+  const chave = chaveCifra();
+  if (!chave) throw new Error('A chave de cifra (SOCIAL_TOKEN_KEY) não está configurada.');
+  const iv = crypto.randomBytes(12);
+  const c = crypto.createCipheriv('aes-256-gcm', chave, iv);
+  const dados = Buffer.concat([c.update(String(texto), 'utf8'), c.final()]);
+  return 'enc:v1:' + [iv, c.getAuthTag(), dados].map((b) => b.toString('base64')).join(':');
+}
+/** Abre o token guardado. Valores antigos sem o prefixo "enc:v1:" são devolvidos como estão (só existem em testes). */
+export function abrirToken(guardado) {
+  const s = String(guardado || '');
+  if (!s.startsWith('enc:v1:')) return s;
+  const chave = chaveCifra();
+  if (!chave) throw new Error('A chave de cifra (SOCIAL_TOKEN_KEY) não está configurada.');
+  const [iv, tag, dados] = s.slice(7).split(':').map((p) => Buffer.from(p, 'base64'));
+  const d = crypto.createDecipheriv('aes-256-gcm', chave, iv);
+  d.setAuthTag(tag);
+  return Buffer.concat([d.update(dados), d.final()]).toString('utf8');
+}
+// O token só é aberto na hora de usar e nunca vai para log nem para a resposta do painel.
+const tokenDaConta = (conta) => abrirToken(conta.token);
+
+async function alertarConta(conta, texto) {
+  try {
+    const t = db.prepare('SELECT * FROM tenants WHERE id = ?').get(conta.tenant_id);
+    if (t) await avisarResponsavel(t, texto);
+  } catch (e) { console.error('[social] alerta não enviado:', e.message); }
+}
+async function marcarErro(conta, mensagem) {
+  const era = db.prepare('SELECT status FROM social_contas WHERE id = ?').get(conta.id)?.status;
+  db.prepare("UPDATE social_contas SET status = 'erro', erro = ? WHERE id = ?").run(mensagem, conta.id);
+  if (era === 'ativa') await alertarConta(conta, `⚠️ O ${NOME_REDE[conta.rede]} ${conta.usuario ? '@' + conta.usuario : conta.nome || ''} parou de atender: ${mensagem} Entre em Configurações → Conexões e conecte a conta de novo.`);
+}
 
 /** Quebra o texto em mensagens que cabem no limite da Meta (o Instagram aceita ~1000 bytes por mensagem). */
 export function partirTexto(texto, max = 900) {
@@ -155,19 +196,19 @@ export function partirTexto(texto, max = 900) {
 }
 
 async function postar(conta, destinatarioId, message) {
-  let res;
+  let res; let token;
+  try { token = tokenDaConta(conta); }
+  catch (e) { await marcarErro(conta, 'Não consegui abrir o acesso guardado (a chave de cifra mudou ou falta).'); return { ok: false, erro: e.message }; }
   try {
     res = await fetch(`${API(conta.rede)}/me/messages`, {
-      method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${tokenDaConta(conta)}` },
+      method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
       body: JSON.stringify({ recipient: { id: destinatarioId }, ...(conta.rede === 'facebook' ? { messaging_type: 'RESPONSE' } : {}), message }),
     });
   } catch (e) { console.error('[meta] sem conexão ao enviar', e.message); return { ok: false, erro: e.message }; }
   const data = await res.json().catch(() => ({}));
   if (res.ok) return { ok: true, data };
   console.error('[meta] erro ao enviar', conta.rede, res.status, data?.error?.code, data?.error?.message);
-  if (data?.error?.code === 190) {
-    db.prepare("UPDATE social_contas SET status = 'erro', erro = ? WHERE id = ?").run('Acesso expirado ou removido. Conecte a conta de novo.', conta.id);
-  }
+  if (data?.error?.code === 190) await marcarErro(conta, 'O acesso expirou ou foi removido.');
   return { ok: false, erro: data?.error?.message || String(res.status) };
 }
 
@@ -289,7 +330,217 @@ export async function processarEventos(eventos) {
   return r;
 }
 
+// =================== ETAPA 2c: conectar pelo painel ===================
+if (!db.prepare('PRAGMA table_info(social_contas)').all().some((c) => c.name === 'renovado_em')) db.exec('ALTER TABLE social_contas ADD COLUMN renovado_em TEXT');
+
+const CAMPOS_ASSINADOS = {
+  instagram: 'messages,messaging_postbacks,messaging_seen,message_reactions,comments,live_comments,mentions',
+  facebook: 'messages,messaging_postbacks,feed',
+};
+const ESCOPOS = {
+  instagram: 'instagram_business_basic,instagram_business_manage_messages,instagram_business_manage_comments',
+  facebook: 'pages_show_list,pages_manage_metadata,pages_messaging,pages_read_engagement,pages_manage_engagement,business_management',
+};
+const REDES = ['instagram', 'facebook'];
+const redirectDe = (rede) => `${publicUrl()}/social/callback/${rede}`;
+const utc = (ms) => new Date(ms).toISOString().slice(0, 19).replace('T', ' ');
+
+export const configSocial = () => ({
+  instagram: !!(process.env.INSTAGRAM_APP_ID && process.env.INSTAGRAM_APP_SECRET),
+  facebook: !!(process.env.META_APP_ID && process.env.META_APP_SECRET),
+  cifra: cifraPronta(),
+  verificacao: !!process.env.META_VERIFY_TOKEN,
+});
+/** Por enquanto só o administrador da plataforma vê e usa as conexões (SOCIAL_PUBLICO=1 abre para os donos das empresas). */
+const liberado = (user) => !!user && (user.admin || (process.env.SOCIAL_PUBLICO === '1' && pode(user, 'conexoes')));
+
+// --- selo assinado do login (diz de qual empresa é a conexão; vale 10 minutos e só uma vez)
+const chaveSelo = () => crypto.createHash('sha256').update('ava-social-state:' + (process.env.SOCIAL_TOKEN_KEY || '')).digest();
+const assinar = (corpo) => crypto.createHmac('sha256', chaveSelo()).update(corpo).digest('base64url');
+const selosUsados = new Map();
+export function criarSelo(dados, agora = Date.now()) {
+  const corpo = Buffer.from(JSON.stringify({ ...dados, e: agora + 10 * 60e3, n: crypto.randomBytes(8).toString('hex') })).toString('base64url');
+  return `${corpo}.${assinar(corpo)}`;
+}
+export function lerSelo(selo, agora = Date.now()) {
+  const [corpo, sig] = String(selo || '').split('.');
+  if (!corpo || !sig || !cifraPronta()) return null;
+  const esperado = assinar(corpo);
+  if (sig.length !== esperado.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(esperado))) return null;
+  let d; try { d = JSON.parse(Buffer.from(corpo, 'base64url').toString('utf8')); } catch { return null; }
+  if (!d?.e || d.e < agora || selosUsados.has(d.n)) return null;
+  for (const [n, e] of selosUsados) if (e < agora) selosUsados.delete(n);
+  selosUsados.set(d.n, d.e);
+  return d;
+}
+
+export function urlDeLogin(rede, selo) {
+  if (rede === 'instagram') {
+    return 'https://www.instagram.com/oauth/authorize?' + new URLSearchParams({ client_id: process.env.INSTAGRAM_APP_ID, redirect_uri: redirectDe(rede), response_type: 'code', scope: ESCOPOS.instagram, state: selo, force_reauth: 'true' });
+  }
+  return `https://www.facebook.com/${V}/dialog/oauth?` + new URLSearchParams({ client_id: process.env.META_APP_ID, redirect_uri: redirectDe(rede), response_type: 'code', scope: ESCOPOS.facebook, state: selo });
+}
+
+/** Chamada à Meta. Nunca coloca token na mensagem de erro. */
+async function chamar(url, { method = 'GET', token, form } = {}) {
+  let res;
+  try { res = await fetch(url, { method, headers: token ? { authorization: `Bearer ${token}` } : {}, body: form ? new URLSearchParams(form) : undefined }); }
+  catch { throw new Error('Não consegui falar com a Meta agora. Tente de novo em instantes.'); }
+  const dados = await res.json().catch(() => ({}));
+  const erro = dados?.error || (dados?.error_message ? { message: dados.error_message, code: res.status } : null);
+  if (!res.ok || erro) { const e = new Error(erro?.error_user_msg || erro?.message || `A Meta respondeu ${res.status}`); e.codigo = erro?.code ?? res.status; throw e; }
+  return dados;
+}
+
+function salvarConta(tenantId, { rede, contaId, nome, usuario, token, expira }) {
+  const ex = db.prepare('SELECT * FROM social_contas WHERE rede = ? AND conta_id = ?').get(rede, contaId);
+  if (ex && ex.tenant_id !== tenantId && ex.status === 'ativa') throw new Error('Esta conta já está conectada em outra empresa.');
+  const guardado = cifrarToken(token);
+  if (ex) {
+    db.prepare(`UPDATE social_contas SET tenant_id = ?, nome = ?, usuario = ?, token = ?, token_expira = ?, status = 'ativa', erro = NULL, renovado_em = NULL,
+      agent_id = CASE WHEN tenant_id = ? THEN agent_id ELSE NULL END WHERE id = ?`).run(tenantId, nome || null, usuario || null, guardado, expira || null, tenantId, ex.id);
+    return ex.id;
+  }
+  return db.prepare('INSERT INTO social_contas (tenant_id, rede, conta_id, nome, usuario, token, token_expira) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .run(tenantId, rede, contaId, nome || null, usuario || null, guardado, expira || null).lastInsertRowid;
+}
+
+export async function conectarInstagram(tenant, code) {
+  const id = process.env.INSTAGRAM_APP_ID; const segredo = process.env.INSTAGRAM_APP_SECRET;
+  const t1 = await chamar('https://api.instagram.com/oauth/access_token', { method: 'POST', form: { client_id: id, client_secret: segredo, grant_type: 'authorization_code', redirect_uri: redirectDe('instagram'), code } });
+  const curto = t1.access_token || t1.data?.[0]?.access_token;
+  if (!curto) throw new Error('A Meta não devolveu o acesso. Tente conectar de novo.');
+  const t2 = await chamar('https://graph.instagram.com/access_token?' + new URLSearchParams({ grant_type: 'ig_exchange_token', client_secret: segredo, access_token: curto }));
+  const token = t2.access_token;
+  const perfil = await chamar(`https://graph.instagram.com/${V}/me?fields=user_id,username,name,account_type`, { token });
+  const contaId = String(perfil.user_id || t1.user_id || t1.data?.[0]?.user_id || '');
+  if (!contaId) throw new Error('Não consegui identificar a conta do Instagram.');
+  if (perfil.account_type && !/BUSINESS|MEDIA_CREATOR/i.test(perfil.account_type)) throw new Error('O perfil precisa ser uma conta profissional (Empresa ou Criador de conteúdo).');
+  await chamar(`https://graph.instagram.com/${V}/${contaId}/subscribed_apps?` + new URLSearchParams({ subscribed_fields: CAMPOS_ASSINADOS.instagram }), { method: 'POST', token });
+  salvarConta(tenant.id, { rede: 'instagram', contaId, nome: perfil.name, usuario: perfil.username, token, expira: utc(Date.now() + (Number(t2.expires_in) || 60 * 86400) * 1000) });
+  return { contas: [perfil.username ? '@' + perfil.username : contaId] };
+}
+
+export async function conectarFacebook(tenant, code) {
+  const id = process.env.META_APP_ID; const segredo = process.env.META_APP_SECRET;
+  const t1 = await chamar(`https://graph.facebook.com/${V}/oauth/access_token?` + new URLSearchParams({ client_id: id, client_secret: segredo, redirect_uri: redirectDe('facebook'), code }));
+  const t2 = await chamar(`https://graph.facebook.com/${V}/oauth/access_token?` + new URLSearchParams({ grant_type: 'fb_exchange_token', client_id: id, client_secret: segredo, fb_exchange_token: t1.access_token }));
+  const paginas = (await chamar(`https://graph.facebook.com/${V}/me/accounts?fields=id,name,access_token&limit=100`, { token: t2.access_token })).data || [];
+  if (!paginas.length) throw new Error('Nenhuma Página foi liberada. Conecte de novo e marque a Página que vai atender.');
+  const nomes = [];
+  for (const p of paginas) {
+    await chamar(`https://graph.facebook.com/${V}/${p.id}/subscribed_apps?` + new URLSearchParams({ subscribed_fields: CAMPOS_ASSINADOS.facebook }), { method: 'POST', token: p.access_token });
+    salvarConta(tenant.id, { rede: 'facebook', contaId: String(p.id), nome: p.name, usuario: null, token: p.access_token, expira: null }); // token de Página não expira
+    nomes.push(p.name);
+  }
+  return { contas: nomes };
+}
+
+// --- renovação e vigilância dos acessos (rodada pelo agendador; cada conta é olhada no máximo uma vez por dia)
+export async function rotinaTokens() {
+  const contas = db.prepare(`SELECT * FROM social_contas WHERE status = 'ativa' AND (renovado_em IS NULL OR renovado_em < datetime('now', '-1 day'))
+    AND (rede = 'facebook' OR (token_expira IS NOT NULL AND token_expira < datetime('now', '+20 days')))`).all();
+  const r = { renovadas: 0, falhas: 0, conferidas: 0 };
+  for (const c of contas) {
+    const dias = c.token_expira ? Math.floor((new Date(c.token_expira.replace(' ', 'T') + 'Z') - Date.now()) / 86400e3) : null;
+    try {
+      const token = abrirToken(c.token);
+      if (c.rede === 'instagram') {
+        const n = await chamar('https://graph.instagram.com/refresh_access_token?' + new URLSearchParams({ grant_type: 'ig_refresh_token', access_token: token }));
+        db.prepare("UPDATE social_contas SET token = ?, token_expira = ?, renovado_em = datetime('now'), erro = NULL WHERE id = ?")
+          .run(cifrarToken(n.access_token), utc(Date.now() + (Number(n.expires_in) || 60 * 86400) * 1000), c.id);
+        r.renovadas++;
+      } else {
+        await chamar(`https://graph.facebook.com/${V}/me?fields=id`, { token });
+        db.prepare("UPDATE social_contas SET renovado_em = datetime('now'), erro = NULL WHERE id = ?").run(c.id);
+        r.conferidas++;
+      }
+    } catch (e) {
+      r.falhas++;
+      db.prepare("UPDATE social_contas SET renovado_em = datetime('now') WHERE id = ?").run(c.id);
+      console.error(`[social] não consegui renovar/conferir o acesso (${c.rede} #${c.id}):`, e.message);
+      const acabou = e.codigo === 190 || (dias !== null && dias < 0);
+      if (acabou) await marcarErro(c, 'O acesso expirou ou foi removido.');
+      else if (dias !== null && dias <= 7) await alertarConta(c, `⚠️ O acesso do ${NOME_REDE[c.rede]} ${c.usuario ? '@' + c.usuario : c.nome || ''} vence em ${Math.max(dias, 0)} dia(s) e não consegui renovar. Entre em Configurações → Conexões e conecte a conta de novo.`);
+    }
+  }
+  return r;
+}
+periodicas.push(() => rotinaTokens().catch((e) => console.error('[social] rotina de acessos:', e.message)));
+
+// --- painel
+const contaPublica = (c) => ({
+  id: c.id, rede: c.rede, nome: c.nome, usuario: c.usuario, status: c.status, erro: c.erro, agent_id: c.agent_id,
+  responder_comentarios: !!c.responder_comentarios, esconder_ofensas: !!c.esconder_ofensas, token_expira: c.token_expira,
+  dias_para_vencer: c.token_expira ? Math.floor((new Date(c.token_expira.replace(' ', 'T') + 'Z') - Date.now()) / 86400e3) : null,
+});
+
+export function socialRouter(canSee) {
+  const r = express.Router();
+  const barra = (req, res, next) => (liberado(req.user) ? next() : res.status(403).json({ erro: 'As conexões com Instagram e Facebook ainda não estão liberadas para a sua empresa.' }));
+  const daConta = (req, res) => {
+    const c = db.prepare('SELECT * FROM social_contas WHERE id = ?').get(Number(req.params.cid));
+    if (!c || !canSee(req, c.tenant_id)) { res.sendStatus(404); return null; }
+    return c;
+  };
+
+  r.get('/tenants/:id/social', barra, (req, res) => {
+    if (!canSee(req, req.params.id)) return res.sendStatus(403);
+    const contas = db.prepare("SELECT * FROM social_contas WHERE tenant_id = ? AND status <> 'desconectada' ORDER BY id").all(req.params.id).map(contaPublica);
+    res.json({ config: configSocial(), contas, retorno: Object.fromEntries(REDES.map((x) => [x, redirectDe(x)])), webhook: `${publicUrl()}/webhooks/meta` });
+  });
+
+  r.post('/tenants/:id/social/conectar/:rede', barra, (req, res) => {
+    if (!canSee(req, req.params.id)) return res.sendStatus(403);
+    if (!pode(req.user, 'conexoes')) return res.status(403).json({ erro: 'Só o dono da conta conecta as redes sociais.' });
+    const rede = req.params.rede;
+    if (!REDES.includes(rede)) return res.sendStatus(404);
+    const cfg = configSocial();
+    if (!cfg.cifra) return res.status(400).json({ erro: 'Falta configurar no Render a variável SOCIAL_TOKEN_KEY.' });
+    if (!cfg[rede]) return res.status(400).json({ erro: rede === 'instagram' ? 'Faltam no Render as variáveis INSTAGRAM_APP_ID e INSTAGRAM_APP_SECRET.' : 'Faltam no Render as variáveis META_APP_ID e META_APP_SECRET.' });
+    res.json({ url: urlDeLogin(rede, criarSelo({ t: Number(req.params.id), u: req.user.userId ?? null, r: rede })) });
+  });
+
+  r.put('/social/contas/:cid', barra, (req, res) => {
+    const c = daConta(req, res); if (!c) return;
+    if (!pode(req.user, 'conexoes')) return res.status(403).json({ erro: 'Só o dono da conta altera as redes sociais.' });
+    const b = req.body || {};
+    if ('agent_id' in b) {
+      const ag = b.agent_id ? db.prepare('SELECT id FROM agents WHERE id = ? AND tenant_id = ?').get(Number(b.agent_id), c.tenant_id) : null;
+      if (b.agent_id && !ag) return res.status(400).json({ erro: 'Agente inválido' });
+      db.prepare('UPDATE social_contas SET agent_id = ? WHERE id = ?').run(ag ? ag.id : null, c.id);
+    }
+    for (const k of ['responder_comentarios', 'esconder_ofensas']) if (k in b) db.prepare(`UPDATE social_contas SET ${k} = ? WHERE id = ?`).run(b[k] ? 1 : 0, c.id);
+    res.json(contaPublica(db.prepare('SELECT * FROM social_contas WHERE id = ?').get(c.id)));
+  });
+
+  // Desconectar não apaga nada: a conta fica marcada como desconectada e o acesso guardado é esvaziado.
+  r.delete('/social/contas/:cid', barra, async (req, res) => {
+    const c = daConta(req, res); if (!c) return;
+    if (!pode(req.user, 'conexoes')) return res.status(403).json({ erro: 'Só o dono da conta desconecta as redes sociais.' });
+    try { await chamar(`${API(c.rede)}/${c.conta_id}/subscribed_apps`, { method: 'DELETE', token: abrirToken(c.token) }); } catch { /* segue: o importante é parar de atender aqui */ }
+    db.prepare("UPDATE social_contas SET status = 'desconectada', token = '', token_expira = NULL, erro = NULL WHERE id = ?").run(c.id);
+    res.json({ ok: true });
+  });
+  return r;
+}
+
 export function rotasSocial(app) {
+  // Retorno do login da Meta (o navegador volta para cá; o selo assinado diz de qual empresa é).
+  app.get('/social/callback/:rede', async (req, res) => {
+    const rede = req.params.rede;
+    if (!REDES.includes(rede)) return res.sendStatus(404);
+    const volta = (ok, m, t = '') => res.redirect(`/app?social=${ok ? 'ok' : 'erro'}&m=${encodeURIComponent(m)}${t ? `&t=${t}` : ''}`);
+    if (req.query.error || req.query.error_reason) return volta(false, 'A conexão foi cancelada ou a Meta não autorizou.');
+    const selo = lerSelo(req.query.state);
+    if (!selo || selo.r !== rede) return volta(false, 'O link de conexão venceu ou já foi usado. Comece de novo.');
+    const tenant = db.prepare('SELECT * FROM tenants WHERE id = ?').get(selo.t);
+    if (!tenant) return volta(false, 'Empresa não encontrada.');
+    try {
+      const r = await (rede === 'instagram' ? conectarInstagram : conectarFacebook)(tenant, String(req.query.code || '').replace(/#_$/, ''));
+      volta(true, `Conectado: ${r.contas.join(', ')}`, tenant.id);
+    } catch (e) { console.error('[social] conexão:', e.message); volta(false, e.message, tenant.id); }
+  });
   app.get('/webhooks/meta', (req, res) => {
     const desafio = verificarEndereco(req.query);
     desafio === null ? res.sendStatus(403) : res.status(200).send(desafio);

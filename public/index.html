@@ -283,7 +283,16 @@ async function login(ev) {
     document.querySelectorAll('.tenant-only').forEach((e) => e.classList.toggle('hidden', ME.admin && false));
     $('#who').textContent = ME.admin ? `${ME.nome} · Plataforma` : `${ME.nome} · ${ME.papel_nome}${ME.empresa && ME.empresa !== ME.nome ? ' · ' + ME.empresa : ''}`;
     $('#iaMode').textContent = ME.ia === 'claude' ? 'IA: Claude conectado' : 'IA: modo demonstração';
-    await loadTenants(); go(ME.admin ? 'overview' : ME.pode.configurar ? (TENANT && !TENANT.onboarding_concluido ? 'configurar' : 'inicio') : 'conversas');
+    await loadTenants();
+    // Volta do login da Meta (Instagram/Facebook): abre direto Configurações → Conexões e mostra o resultado.
+    const sq = new URLSearchParams(location.search);
+    if (sq.get('social')) {
+      history.replaceState(null, '', location.pathname);
+      const alvo = Number(sq.get('t'));
+      if (alvo && ME.admin) { const t = (await api('/tenants')).find((x) => x.id === alvo); if (t) { TENANT = t; $('#tenantSel').value = t.id; } }
+      CTAB = 'conexoes'; go('empresa');
+      toast(sq.get('m') || (sq.get('social') === 'ok' ? 'Conta conectada' : 'Não foi possível conectar'));
+    } else go(ME.admin ? 'overview' : ME.pode.configurar ? (TENANT && !TENANT.onboarding_concluido ? 'configurar' : 'inicio') : 'conversas');
   } catch (e) { $('#loginErr').textContent = e.message; if (!ev) { store.set('ava_token', null); TOKEN = null; } mostrarLogin(); }
   finally { btn.disabled = false; btn.textContent = 'Entrar'; }
 }
@@ -1709,9 +1718,45 @@ async function campanhas() {
   };
 }
 
+// Instagram e Facebook: por enquanto só aparece para o administrador da plataforma.
+function blocoSocial(s, ags) {
+  const falta = [];
+  if (!s.config.cifra) falta.push('SOCIAL_TOKEN_KEY');
+  if (!s.config.verificacao) falta.push('META_VERIFY_TOKEN');
+  const pronto = (r) => s.config.cifra && s.config[r];
+  const aviso = falta.length ? `<p style="background:#fff7e6;padding:8px 10px;border-radius:8px;margin:10px 0 0">Para conectar, falta criar no Render: <b>${falta.join(', ')}</b>.</p>` : '';
+  const pill = (c) => c.status === 'ativa' ? '<span class="pill ativo">conectada</span>' : `<span class="pill humano" title="${esc(c.erro || '')}">erro</span>`;
+  const venc = (c) => c.dias_para_vencer == null ? '' : `<div class="muted" style="font-size:11px">acesso vence em ${c.dias_para_vencer} dia(s) — renova sozinho</div>`;
+  return `<div class="card pad" style="margin-bottom:14px" id="cx_social"><div class="row"><b style="font-size:15px;margin-right:auto">Instagram e Facebook</b>
+    <button class="btn small primary" data-sconectar="instagram" ${pronto('instagram') ? '' : 'disabled'}>Conectar Instagram</button>
+    <button class="btn small primary" data-sconectar="facebook" ${pronto('facebook') ? '' : 'disabled'}>Conectar Facebook</button></div>
+    <p class="muted" style="margin:6px 0 0">A AVA atende no Direct do Instagram e no Messenger, com a mesma IA, o mesmo CRM e a mesma loja do WhatsApp. Só responde enquanto a pessoa estiver conversando (janela de 24 horas da Meta).</p>
+    ${aviso}
+    <div style="overflow-x:auto"><table style="margin-top:10px"><thead><tr><th>Conta</th><th>Agente</th><th>Comentários</th><th>Status</th><th></th></tr></thead><tbody>
+    ${s.contas.map((c) => `<tr><td><b>${esc(c.rede === 'instagram' ? (c.usuario ? '@' + c.usuario : c.nome) : c.nome)}</b> <span class="pill">${c.rede === 'instagram' ? 'Instagram' : 'Facebook'}</span>${venc(c)}</td>
+      <td><select data-sag="${c.id}" style="width:auto;max-width:170px"><option value="">Agente padrão</option>${ags.map((a) => `<option value="${a.id}" ${a.id === c.agent_id ? 'selected' : ''}>${esc(a.nome)} · ${esc(a.funcao)}</option>`).join('')}</select></td>
+      <td><label style="display:block;font-weight:normal"><input type="checkbox" data-sflag="${c.id}:responder_comentarios" ${c.responder_comentarios ? 'checked' : ''}> responder</label>
+          <label style="display:block;font-weight:normal"><input type="checkbox" data-sflag="${c.id}:esconder_ofensas" ${c.esconder_ofensas ? 'checked' : ''}> esconder ofensas</label></td>
+      <td>${pill(c)}${c.status === 'erro' && c.erro ? `<div class="muted" style="font-size:11px">${esc(c.erro)}</div>` : ''}</td>
+      <td style="white-space:nowrap"><button class="btn small" data-sdesc="${c.id}">Desconectar</button></td></tr>`).join('') || '<tr><td colspan="5" class="muted">Nenhuma conta conectada.</td></tr>'}</tbody></table></div>
+    <details style="margin-top:10px"><summary class="muted" style="cursor:pointer">Antes de conectar o Instagram</summary>
+      <p class="muted" style="font-size:12px;margin:6px 0 0">O perfil precisa ser <b>profissional</b> (Empresa ou Criador). No app do Instagram, ative em Configurações → Mensagens e respostas a stories → Controles de mensagens → Ferramentas conectadas → <b>Permitir acesso às mensagens</b>. A Meta só mostra as mensagens como lidas depois que a AVA responde.</p>
+      <p class="muted" style="font-size:12px;margin:6px 0 0">Para a equipe da Avantte cadastrar na Meta — retorno do login: <code>${esc(s.retorno.instagram)}</code> e <code>${esc(s.retorno.facebook)}</code> · avisos (webhook): <code>${esc(s.webhook)}</code></p></details></div>`;
+}
+function ligarSocial(root, aoMudar) {
+  const erro = (e) => toast(e.message);
+  root.querySelectorAll('[data-sconectar]').forEach((b) => (b.onclick = async () => {
+    try { const r = await api(`/tenants/${TENANT.id}/social/conectar/${b.dataset.sconectar}`, { method: 'POST' }); location.href = r.url; } catch (e) { erro(e); } }));
+  root.querySelectorAll('[data-sag]').forEach((s) => (s.onchange = () => api(`/social/contas/${s.dataset.sag}`, { method: 'PUT', body: { agent_id: s.value || null } }).then(() => toast('Agente salvo')).catch(erro)));
+  root.querySelectorAll('[data-sflag]').forEach((c) => (c.onchange = () => { const [id, campo] = c.dataset.sflag.split(':'); api(`/social/contas/${id}`, { method: 'PUT', body: { [campo]: c.checked } }).then(() => toast('Salvo')).catch(erro); }));
+  root.querySelectorAll('[data-sdesc]').forEach((b) => (b.onclick = async () => {
+    if (!confirm('Desconectar esta conta? A AVA deixa de atender nela. O histórico das conversas continua guardado.')) return;
+    try { await api(`/social/contas/${b.dataset.sdesc}`, { method: 'DELETE' }); toast('Conta desconectada'); aoMudar(); } catch (e) { erro(e); } }));
+}
+
 async function cfgConexoes() {
-  const [cx, nums, ags, meta, rc] = await Promise.all([api(`/tenants/${TENANT.id}/conexoes`), api(`/tenants/${TENANT.id}/numbers`), api(`/tenants/${TENANT.id}/agents`), metaCfg(),
-    api(`/tenants/${TENANT.id}/recebimento`).catch(() => null)]);
+  const [cx, nums, ags, meta, rc, soc] = await Promise.all([api(`/tenants/${TENANT.id}/conexoes`), api(`/tenants/${TENANT.id}/numbers`), api(`/tenants/${TENANT.id}/agents`), metaCfg(),
+    api(`/tenants/${TENANT.id}/recebimento`).catch(() => null), ME.admin ? api(`/tenants/${TENANT.id}/social`).catch(() => null) : null]);
   const edit = ME.pode.conexoes;
   const status = (s) => !s ? '<span class="pill">não testado</span>' : s === 'ok' ? '<span class="pill ativo">conectado</span>' : `<span class="pill humano" title="${esc(s)}">erro</span>`;
   $('#cbody').innerHTML = `<div class="card pad" style="margin-bottom:14px"><div class="row"><b style="font-size:15px;margin-right:auto">WhatsApp (API oficial da Meta)</b></div>
@@ -1732,6 +1777,7 @@ async function cfgConexoes() {
       <div><label>Modelo aprovado para retomar conversa após 24h ({{1}} = nome)</label><input id="cx_wa_template_reengajar" value="${esc(cx.whatsapp.template_reengajar || '')}" ${edit ? '' : 'disabled'} placeholder="retomar_atendimento"></div>
       <div><label>Modelo aprovado do contato D+1 do diagnóstico</label><input id="cx_wa_template_followup" value="${esc(cx.whatsapp.template_followup || '')}" ${edit ? '' : 'disabled'}></div></div></div>
 
+    ${soc ? blocoSocial(soc, ags) : ''}
     <div class="card pad" style="margin-bottom:14px" id="cx_receb"><div class="row"><b style="font-size:15px;margin-right:auto">Recebimentos</b>
       ${rc?.ativo ? `<span class="pill ativo">${esc(rc.gateways.find((g) => g.id === rc.ativo)?.nome || rc.ativo)}</span>` : cx.asaas.usa_conta_avantte ? '<span class="pill ativo">conta Avantte</span>' : '<span class="pill humano">não conectado</span>'}</div>
     <p class="muted" style="margin:6px 0 12px">O dinheiro das vendas cai direto na conta da sua empresa. O AVA só gera o link ou o Pix e acompanha o pagamento.</p>
@@ -1754,6 +1800,7 @@ async function cfgConexoes() {
   if ($('#cx_gerar')) $('#cx_gerar').onclick = () => { $('#cx_asaas_webhook_token').value = 'whk_' + Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join(''); };
   if ($('#cx_testar')) $('#cx_testar').onclick = async () => { const r = await api(`/tenants/${TENANT.id}/conexoes/asaas/testar`, { method:'POST' }); toast(r.ok ? 'Asaas OK' : r.msg); };
   ligarBlocoMeta('cm', () => cfgConexoes());
+  if (soc) ligarSocial($('#cx_social'), () => cfgConexoes());
   if (rc) ligarRecebimento($('#cx_receb'), rc, edit, () => cfgConexoes());
   if ($('#nn_add')) $('#nn_add').onclick = async () => {
     try { const r = await api(`/tenants/${TENANT.id}/numbers`, { method:'POST', body:{ nome: $('#nn_nome').value.trim() || 'Principal', phone_number_id: $('#nn_pid').value.trim(), waba_id: $('#nn_waba').value.trim() || undefined, token: $('#nn_tok').value.trim(), agent_id: $('#nn_ag').value || null } });

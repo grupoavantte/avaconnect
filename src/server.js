@@ -26,7 +26,7 @@ import { metaRouter } from './meta.js';
 import { garantirAvantte } from './seed.js';
 import { rotasSeo, limparCacheSite } from './seo.js';
 import { rotasCanais, canaisRouter } from './canais.js';
-import { rotasSocial } from './social.js';
+import { rotasSocial, socialRouter } from './social.js';
 import { rotasArquivos, arquivosRouter } from './arquivos.js';
 import { fichaRouter } from './ficha.js';
 import { linksRouter } from './links.js';
@@ -414,6 +414,7 @@ api.use(modelosRouter(canSee));
 api.use(recebimentoRouter(canSee));
 api.use(lojaRouter(canSee));
 api.use(metaRouter(canSee));
+api.use(socialRouter(canSee)); // Instagram e Facebook: contas conectadas (por enquanto só o administrador)
 
 // Simulador: testa a IA sem WhatsApp
 api.post('/tenants/:id/simulate', async (req, res) => {
