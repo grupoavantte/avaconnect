@@ -27,7 +27,7 @@ export const DESAFIOS = [
 
   { slug: 'fluxo-de-caixa-desorganizado', nome: 'Fluxo de caixa desorganizado', t: 'Fluxo de caixa desorganizado: como colocar em ordem | Grupo Avantte',
     h1: 'Como organizar o fluxo de caixa da empresa',
-    sub: 'Vender bem e faltar dinheiro no fim do mês é sinal de caixa sem controle, não de empresa ruim.',
+    sub: 'Vender bem e faltar caixa no fim do mês é sinal de caixa sem controle, não de empresa ruim.',
     dores: ['Contas pessoais e da empresa misturadas', 'Surpresas com boletos que ninguém lembrava', 'Decisões tomadas sem saber quanto vai entrar no mês que vem'],
     passos: [['Separação e plano de contas', 'A consultoria organiza categorias, contas e a rotina financeira.'], ['Projeção de caixa', 'O agente financeiro do AVA Manager projeta entradas e saídas e avisa antes do aperto.'], ['Rotina semanal', 'Um ritual curto de acompanhamento com indicadores que o dono entende.']],
     p: ['consultoria', 'manager'],
@@ -43,7 +43,7 @@ export const DESAFIOS = [
 
   { slug: 'estoque-descontrolado', nome: 'Estoque descontrolado', t: 'Estoque descontrolado: como resolver | Grupo Avantte',
     h1: 'Estoque parado de um lado, falta do outro',
-    sub: 'Estoque é dinheiro guardado na prateleira. Dá para comprar melhor e vender o que está parado.',
+    sub: 'Estoque é capital parado na prateleira. Dá para comprar melhor e vender o que está parado.',
     dores: ['Compras feitas por intuição', 'Produtos sem giro ocupando espaço e caixa', 'Ruptura de itens que mais vendem'],
     passos: [['Curva ABC', 'A consultoria classifica os itens e define política de compra.'], ['Alertas automáticos', 'O agente de estoque do AVA Manager avisa ruptura e excesso.'], ['Vender o parado', 'O AVA Talk oferece os itens parados para a carteira de clientes certa.']],
     p: ['manager', 'consultoria', 'talk'],
@@ -87,7 +87,7 @@ export const DESAFIOS = [
     dores: ['Cobrança feita só quando alguém lembra', 'Constrangimento da equipe em cobrar', 'Política de crédito inexistente'],
     passos: [['Lembretes antes do vencimento', 'O AVA Talk avisa e envia Pix ou boleto.'], ['Negociação dentro das regras', 'A IA oferece acordos que você aprovou previamente.'], ['Política de crédito', 'A consultoria define limites, prazos e análise de crédito.']],
     p: ['talk', 'consultoria', 'manager'],
-    faq: [['Integra com o meu gateway de pagamento?', 'Sim, o AVA trabalha com vários gateways; o dinheiro vai direto para a sua conta.'], ['E se o cliente reclamar?', 'A IA encaminha para a equipe com todo o histórico.']] },
+    faq: [['Integra com o meu gateway de pagamento?', 'Sim, o AVA trabalha com vários gateways; o pagamento vai direto para a sua conta.'], ['E se o cliente reclamar?', 'A IA encaminha para a equipe com todo o histórico.']] },
 
   { slug: 'sistemas-que-nao-conversam', nome: 'Sistemas que não conversam', t: 'Sistemas que não conversam: como integrar | Grupo Avantte',
     h1: 'Planilha, ERP, WhatsApp e banco que não se falam',

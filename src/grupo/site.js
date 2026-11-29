@@ -216,8 +216,8 @@ const ciclo = () => `<div class="ciclo" role="img" aria-label="Atrair, atender e
 const LEAD_IA = 'Você usa o software ou a Avantte opera com a IA por você: nos dois casos, quem faz o trabalho é a AVA.';
 function indiceProdutos() {
   const fam = FAMILIAS.find((f) => f.id === 'solucoes');
-  const corpo = `<div class="top"><div class="hero" style="padding-bottom:56px"><div><div class="eyebrow">Soluções AVA</div><h1>Mais clientes, menos inadimplência, <em>dinheiro no caixa.</em></h1><p class="lead">Cinco soluções com a mesma inteligência artificial: atrair, atender, vender, aprovar o crédito, cobrar e organizar a gestão. ${LEAD_IA}</p><div class="ctas"><a class="btn" href="#todos">Ver as soluções</a><a class="btn-line" href="/diagnostico">Fazer o diagnóstico</a></div></div></div></div>
-<section class="sec"><div class="eyebrow">O caminho do dinheiro</div><h2>Do primeiro anúncio ao dinheiro na conta.</h2>${ciclo()}</section>
+  const corpo = `<div class="top"><div class="hero" style="padding-bottom:56px"><div><div class="eyebrow">Soluções AVA</div><h1>Mais clientes, menos inadimplência, <em>caixa saudável.</em></h1><p class="lead">Cinco soluções com a mesma inteligência artificial: atrair, atender, vender, aprovar o crédito, cobrar e organizar a gestão. ${LEAD_IA}</p><div class="ctas"><a class="btn" href="#todos">Ver as soluções</a><a class="btn-line" href="/diagnostico">Fazer o diagnóstico</a></div></div></div></div>
+<section class="sec"><div class="eyebrow">O caminho do resultado</div><h2>Do primeiro anúncio ao pagamento recebido.</h2>${ciclo()}</section>
 <section class="sec" id="frentes"><div class="eyebrow">Três frentes</div><h2>Escolha por onde começar.</h2>${frentesHtml()}</section>
 <section class="sec" id="todos"><h2>Todas as soluções</h2><div class="grid">${PRODUTOS_AVA.map((sv) => `<a class="card card-cta" href="/solucoes/${sv.slug}" style="text-decoration:none;color:#0E1B2E">${logoProd(sv.logo)}<h3>${esc(sv.nome)}</h3><p>${esc(sv.cardTxt)}</p><b>${esc(sv.botao)} →</b></a>`).join('')}</div></section>${cta()}`;
   return pagina({ rota: '/solucoes', titulo: 'Soluções AVA: atendimento, crédito, cobrança, gestão e marketing com IA | Grupo Avantte', descricao: fam.desc, corpo,
@@ -236,28 +236,43 @@ function foto(nome, alt, { cls = 'foto', eager = false } = {}) {
 const fotoBand = (nome, alt, extra = '') => { const f = foto(nome, alt, { eager: true }); return f ? `<div class="foto-band${extra}">${f}</div>` : ''; };
 
 // ---------- páginas principais ----------
-const HOME_FAQ = [['Preciso contratar as duas divisões?', 'Não. Você pode contratar só a consultoria, só um produto AVA ou os dois. Juntas, a implantação fica mais rápida.'],
+const HOME_FAQ = [['Vocês vendem software ou consultoria?', 'Vendemos transformação da gestão. A consultoria define o que precisa mudar e implanta; a tecnologia, nossa ou a que a empresa já usa, é a ferramenta para a mudança acontecer e se manter.'],
   ['O diagnóstico é gratuito?', 'Sim. A nota geral, a nota de cada área e o mapa de riscos e oportunidades saem na hora, sem custo. O detalhamento de cada ponto é opcional.'],
-  ['Atendem empresas de todo o Brasil?', 'Sim. O atendimento é online para todo o país, com reuniões presenciais agendadas quando o projeto pede.'],
-  ['A consultoria só trabalha com as soluções AVA?', 'Não. Implantamos tecnologia e IA também com os sistemas que a empresa já usa.']];
+  ['Preciso trocar meus sistemas?', 'Não. Trabalhamos com os sistemas que a empresa já usa e só sugerimos uma solução AVA quando ela resolve melhor o problema.'],
+  ['Atendem empresas de todo o Brasil?', 'Sim. O atendimento é online para todo o país, com reuniões presenciais agendadas quando o projeto pede.']];
+
+const ANTES_DEPOIS = [
+  ['Vendas', 'As vendas dependem do dono e de quem está no balcão.', 'Um processo comercial que atende, acompanha e fecha todos os dias.'],
+  ['Crédito e cobrança', 'Prazo liberado no feeling e atraso descoberto tarde.', 'Regra clara para dar prazo e cobrança em dia, sem desgaste.'],
+  ['Caixa e números', 'O resultado só aparece no fim do mês, quando já não dá para corrigir.', 'Indicadores acompanhados toda semana e decisões tomadas com dados.'],
+  ['Equipe e rotina', 'Todo mundo apagando incêndio, e o dono no meio.', 'Papéis definidos, rotina organizada e o dono livre para crescer o negócio.']];
+
+const METODO = [
+  ['Diagnóstico', 'Em cerca de 5 minutos você recebe a nota da empresa, de cada área e o mapa de riscos e oportunidades. Grátis.'],
+  ['Plano', 'Definimos com você o que muda primeiro, as metas e como cada resultado vai ser medido.'],
+  ['Implantação', 'Entramos na operação: processos, pessoas e ferramentas, incluindo IA onde ela faz sentido, até a mudança funcionar no dia a dia.'],
+  ['Acompanhamento', 'Indicadores acompanhados todo mês e ajustes até o resultado aparecer e se manter.']];
 
 function home() {
-  const corpo = `<div class="top"><div class="hero"><div><div class="eyebrow">Grupo Avantte · Consultoria e tecnologia</div>
-<h1>Mais clientes, menos inadimplência, <em>dinheiro no caixa.</em></h1>
-<p class="lead">A AVA, inteligência artificial do Grupo Avantte, atrai, atende, vende, analisa o crédito e cobra pela sua empresa. ${LEAD_IA}</p>
-<div class="ctas"><a class="btn" href="#frentes">Ver as soluções</a><a class="btn-line" href="/diagnostico">Fazer o diagnóstico</a></div><p class="note">Diagnóstico grátis em cerca de 5 minutos: nota, riscos e oportunidades da sua empresa</p></div>
-<div><div class="chat"><div style="font-weight:700;margin-bottom:12px">AVA · <span style="color:#12D8C4;font-weight:500">online</span></div><div class="bubble">Oi! Sou a AVA, a IA do Grupo Avantte. O que mais toma o tempo da sua empresa hoje?</div>
-<div class="chips"><a href="/desafios/perder-clientes-no-whatsapp">Atender clientes</a><a href="/desafios/vendas-dependem-do-dono">Vender mais</a><a href="/desafios/fluxo-de-caixa-desorganizado">Organizar o caixa</a><a href="/desafios/controle-de-ponto-e-horas-extras">Controlar o ponto</a><a href="/guias/consultoria-para-implantar-ia">Usar IA na operação</a></div></div></div></div>
-<div class="strip"><p>Este site é atendido pela AVA, a mesma inteligência artificial que colocamos para trabalhar na sua empresa.</p></div></div>
-<section class="sec" id="frentes"><div class="eyebrow">Soluções AVA</div><h2>Três frentes para o dinheiro entrar e ficar na empresa.</h2>${frentesHtml()}</section>
-<section class="sec"><div class="eyebrow">O caminho do dinheiro</div><h2>Do primeiro anúncio ao dinheiro na conta.</h2>${ciclo()}</section>
-<section class="sec" id="divisoes"><div class="eyebrow">Um grupo, duas divisões</div><h2>Quem pensa a gestão e quem constrói a tecnologia trabalhando juntos.</h2>
-<div class="split"><a class="big card" href="/consultoria" style="color:#0E1B2E">${PRODUTOS.consultoria.svg}<h3>Avantte Consultoria e Assessoria</h3><p>Organizamos gestão, vendas, finanças e processos, e implantamos tecnologia e IA na operação, com a AVA ou com os sistemas que a empresa já usa.</p><b style="color:#077468">Conhecer a consultoria →</b></a>
-<a class="big dark" href="/ava-connect" style="color:#fff">${PRODUTOS.talk.svg}<h3>AVA Connect</h3><p>A divisão de tecnologia do grupo. Desenvolve a AVA, inteligência artificial própria, e as soluções AVA Talk, AVA Cred, AVA Manager, AVA Growth e AVA Ponto.</p><b style="color:#12D8C4">Conhecer a AVA Connect →</b></a></div></section>
-<section class="sec"><div class="eyebrow">AVA Connect · Soluções</div><h2>Cinco soluções. Uma IA que conhece a sua empresa inteira.</h2>${produtos(['talk', 'cred', 'manager', 'growth', 'ponto'])}</section>
-<section class="sec" id="contato"><div class="duo"><div><div class="eyebrow">Fale com a gente</div><h2>Conte o seu desafio. A AVA chama você no WhatsApp em instantes.</h2>${faqHtml(HOME_FAQ)}</div>${formulario({ origem: 'home' })}</div></section>${cta()}`;
-  return pagina({ rota: '/', titulo: 'Grupo Avantte | IA que atende, vende, cobra e organiza a sua PME',
-    descricao: 'AVA Talk, AVA Cred, AVA Manager, AVA Growth e AVA Ponto: a inteligência artificial do Grupo Avantte trabalhando pela sua empresa, com consultoria quando precisa.', corpo, schema: [faqLd(HOME_FAQ)] });
+  const corpo = `<div class="top"><div class="hero"><div><div class="eyebrow">Grupo Avantte · Gestão que transforma</div>
+<h1>Transformamos a sua empresa para ela crescer <em>sem depender só de você.</em></h1>
+<p class="lead">Organizamos a gestão, as vendas, o crédito e o caixa, e colocamos tudo para funcionar na operação. A inteligência artificial é uma das ferramentas que usamos: a transformação vem do método.</p>
+<div class="ctas"><a class="btn" href="/diagnostico">Fazer o diagnóstico grátis</a><a class="btn-line" href="#metodo">Como transformamos</a></div><p class="note">Em cerca de 5 minutos: a nota da sua empresa, os riscos e as oportunidades</p></div>
+${foto('home-consultoria', 'Empresário e consultor da Avantte revisando os indicadores da empresa', { cls: 'foto foto-hero', eager: true })}</div></div>
+<section class="sec"><div class="eyebrow">O que muda na sua empresa</div><h2>De empresa que depende do dono para empresa que funciona com método.</h2>
+<div class="grid">${ANTES_DEPOIS.map(([t, a, d]) => `<div class="card"><h3>${esc(t)}</h3><p style="color:#8A94A6"><b>Antes:</b> ${esc(a)}</p><p style="margin-top:8px"><b style="color:#077468">Depois:</b> ${esc(d)}</p></div>`).join('')}</div></section>
+<section class="sec" id="metodo"><div class="eyebrow">Como transformamos</div><h2>Um método em quatro etapas, do diagnóstico ao resultado.</h2>
+<div class="grid">${METODO.map(([t, d], i) => `<div class="card${i === 3 ? ' dark' : ''}"><div class="num">0${i + 1}</div><h3>${esc(t)}</h3><p>${esc(d)}</p></div>`).join('')}</div></section>
+<section class="sec" id="frentes"><div class="eyebrow">Onde atuamos</div><h2>Três frentes para a empresa vender, receber e crescer.</h2>${frentesHtml()}</section>
+<section class="sec"><div class="eyebrow">A tecnologia a serviço do método</div><h2>A IA é a ferramenta. O resultado é a empresa funcionando.</h2>
+<p style="color:#46546B;font-size:16px;max-width:760px;margin:-4px 0 18px">Para cada mudança usamos a ferramenta certa: os sistemas que a sua empresa já tem ou as soluções AVA, desenvolvidas pela nossa divisão de tecnologia para fazer o trabalho repetitivo e manter o método rodando.</p>
+${produtos(['talk', 'cred', 'manager', 'growth', 'ponto'])}</section>
+<section class="sec" id="divisoes"><div class="eyebrow">Um grupo, duas divisões</div><h2>Quem pensa a gestão e quem constrói a tecnologia, trabalhando juntos.</h2>
+<div class="split"><a class="big card" href="/consultoria" style="color:#0E1B2E">${PRODUTOS.consultoria.svg}<h3>Avantte Consultoria e Assessoria</h3><p>Diagnóstico, plano e implantação: organizamos gestão, vendas, finanças e processos e acompanhamos até o resultado aparecer.</p><b style="color:#077468">Conhecer a consultoria →</b></a>
+<a class="big dark" href="/ava-connect" style="color:#fff">${PRODUTOS.talk.svg}<h3>AVA Connect</h3><p>A divisão de tecnologia do grupo. Desenvolve a AVA e as soluções que fazem o trabalho repetitivo da operação.</p><b style="color:#12D8C4">Conhecer a AVA Connect →</b></a></div></section>
+<section class="sec" id="contato"><div class="duo"><div><div class="eyebrow">Fale com a gente</div><h2>Conte onde a sua empresa trava. A gente mostra o caminho.</h2>${faqHtml(HOME_FAQ)}</div>${formulario({ origem: 'home' })}</div></section>${cta('Comece pelo diagnóstico: descubra em 5 minutos onde a sua empresa trava.')}`;
+  return pagina({ rota: '/', titulo: 'Grupo Avantte | Transformação de empresas com gestão, método e tecnologia',
+    descricao: 'O Grupo Avantte transforma empresas: organiza gestão, vendas, crédito e caixa e implanta na operação, usando a inteligência artificial como ferramenta. Diagnóstico grátis.', corpo, schema: [faqLd(HOME_FAQ)] });
 }
 
 function consultoria() {
@@ -292,8 +307,8 @@ function avaConnect() {
 function diagnostico() {
   const setorSel = `<label>Setor<select name="setor"><option value="">Selecione</option>${SETORES.map((s) => `<option>${esc(s.nome)}</option>`).join('')}<option>Outro</option></select></label>`;
   const faq = [['O que é avaliado?', 'Estratégia, vendas, marketing, atendimento, financeiro, precificação, processos, pessoas, tecnologia e sucessão.'], ['Quanto custa?', 'O diagnóstico é gratuito: você recebe a nota geral, a nota de cada área e o mapa de riscos e oportunidades. Se quiser o detalhamento e o plano de ação, o valor aparece no final, antes de qualquer pagamento.'], ['Como recebo?', 'A AVA conduz o diagnóstico pelo WhatsApp e envia o resultado por lá e por e-mail.']];
-  const corpo = `<div class="top"><div class="hero"><div><div class="eyebrow">Diagnóstico com IA</div><h1>Descubra onde a sua empresa <em>está perdendo dinheiro.</em></h1>
-<p class="lead">Em cerca de 5 minutos de conversa com a AVA, você recebe de graça a nota da sua empresa, a nota de cada área, os riscos que estão custando dinheiro agora e as maiores oportunidades de ganho.</p>
+  const corpo = `<div class="top"><div class="hero"><div><div class="eyebrow">Diagnóstico com IA</div><h1>Descubra onde a sua empresa <em>está travando.</em></h1>
+<p class="lead">Em cerca de 5 minutos de conversa com a AVA, você recebe de graça a nota da sua empresa, a nota de cada área, os riscos que já estão custando caro e as maiores oportunidades de ganho.</p>
 <div class="tags">${['Estratégia', 'Vendas', 'Marketing', 'Atendimento', 'Financeiro', 'Precificação', 'Processos', 'Pessoas', 'Tecnologia', 'Sucessão'].map((d) => `<a href="#diag" style="pointer-events:none">${d}</a>`).join('')}</div></div>
 <div id="diag">${formulario({ origem: 'diagnostico', titulo: 'Começar o diagnóstico', botao: 'Começar pelo WhatsApp', mensagem: 'Quero fazer o diagnóstico da minha empresa.', extra: setorSel })}</div></div></div>
 ${fotoBand('diagnostico', 'Empresário fazendo o diagnóstico da empresa pelo celular')}
