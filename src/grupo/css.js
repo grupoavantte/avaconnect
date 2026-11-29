@@ -109,4 +109,24 @@ footer{margin-top:56px;font-size:13px}.fcols{padding:36px 24px 16px;gap:20px}.le
 .sv-ico{margin-bottom:8px}.sv-ico-hero{margin-bottom:12px}
 .duo{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;align-items:start}
 @media (max-width:640px){.hero{padding:16px 16px 32px;gap:20px}.sec{padding:32px 16px 0}.foto-band .foto{aspect-ratio:16/9}.cta{margin:32px 16px 0;padding:20px}}
+/* Ajuste 2 (nov/2026): ainda mais enxuto. */
+body{font-size:15px}
+.hero{padding:22px 24px 36px;gap:32px}
+.hero h1{font-size:clamp(26px,3vw,36px)}
+.lead{font-size:16px;margin:12px 0 18px;max-width:560px}
+.sec{padding:36px 24px 0}
+.sec h2{font-size:clamp(20px,2vw,26px);margin-bottom:14px}
+.btn{padding:10px 16px;font-size:14.5px}.btn-line{padding:9px 16px;font-size:14.5px}
+.foto-hero{flex:0 1 380px;max-width:380px}
+.frente .foto-card{aspect-ratio:16/6}
+.form{padding:18px;gap:6px;max-width:440px;width:100%;justify-self:end}.form h3{font-size:17px}
+.form input,.form select,.form textarea{padding:8px 11px;font-size:14.5px;border-radius:8px}.form textarea{min-height:44px}
+.calc{padding:18px;gap:8px}.calc input{padding:8px 11px;font-size:14.5px}
+.card{padding:16px 18px}.card h3{font-size:16px}.card p{font-size:14px}.num{font-size:22px}
+.dor{font-size:14px;padding:11px 13px}.inclui div{font-size:14px;padding:9px 13px}
+details{padding:10px 14px}summary{font-size:14.5px}
+.sv-ico-hero{width:40px;height:40px}
+.cta{padding:20px 28px;margin-top:36px}.cta h2{font-size:clamp(18px,1.8vw,22px)}
+.chat{max-width:380px}
+.big{padding:20px}.big h3{font-size:19px}
 `;

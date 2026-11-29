@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 // Site do Grupo Avantte (grupoavantte.com.br), servido pelo mesmo sistema do AVA Connect.
 // O domínio decide qual site responde: pedidos para os hosts de GRUPO_HOSTS caem aqui.
 // Captação: todo formulário cria o lead no CRM da Avantte dentro do AVA (mesma rota /f/TOKEN do AVA Talk),
@@ -19,6 +20,8 @@ const HOSTS = () => (process.env.GRUPO_HOSTS || 'grupoavantte.com.br,www.grupoav
 const BASE = () => (process.env.GRUPO_URL || 'https://grupoavantte.com.br').replace(/\/$/, '');
 const AVA = 'https://avaconnect.com.br';
 const ATUALIZADO = new Date().toISOString().slice(0, 10);
+// Versão do CSS pelo conteúdo: muda a cada alteração de estilo e o navegador não fica com o antigo em cache.
+const CSS_V = crypto.createHash('sha1').update(CSS).digest('hex').slice(0, 10);
 const EMPRESA = { legal: 'AVANTTE ASSESSORIA EMPRESARIAL LTDA', cnpj: '62.699.610/0001-82', email: 'contato@grupoavantte.com.br',
   rua: 'Av. Brigadeiro Faria Lima, 1811, sala 1119', bairro: 'Jardim Paulistano', cidade: 'São Paulo', uf: 'SP', cep: '01452-001' };
 
@@ -72,7 +75,7 @@ function pagina({ rota, titulo, descricao, corpo, schema = [], noindex = false, 
 ${gsc ? `<meta name="google-site-verification" content="${esc(gsc)}">` : ''}${bing ? `<meta name="msvalidate.01" content="${esc(bing)}">` : ''}
 <link rel="icon" href="/g/favicon.ico" sizes="any"><link rel="icon" type="image/png" href="/g/favicon-32.png"><link rel="apple-touch-icon" href="/g/apple-touch-icon.png"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/g/site.css?v=${ATUALIZADO}">
+<link rel="stylesheet" href="/g/site.css?v=${CSS_V}">
 ${ld({ '@graph': [ORG(), { '@type': 'WebSite', '@id': `${BASE()}/#site`, url: BASE(), name: 'Grupo Avantte', inLanguage: 'pt-BR', publisher: { '@id': `${BASE()}/#org` } }, ...schema] })}
 ${ga ? `<script async src="https://www.googletagmanager.com/gtag/js?id=${ga}"></script><script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','${ga}');</script>` : ''}
 ${noindex ? '' : pixelHead(produto)}
