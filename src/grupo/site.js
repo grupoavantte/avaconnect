@@ -365,9 +365,21 @@ const prioridade = (r) => (r === '/' ? '1.0' : ['/consultoria', '/ava-connect', 
 const sitemap = () => `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${rotasIndexaveis().map((r) =>
   `  <url><loc>${BASE()}${r}</loc><lastmod>${ATUALIZADO}</lastmod><changefreq>${r === '/' ? 'weekly' : 'monthly'}</changefreq><priority>${prioridade(r)}</priority></url>`).join('\n')}\n</urlset>\n`;
 const robots = () => `User-agent: *\nAllow: /\nDisallow: /obrigado\nDisallow: /f/\n\nSitemap: ${BASE()}/sitemap.xml\n`;
-const llms = () => `# Grupo Avantte\n\n> Grupo brasileiro com duas divisões: Avantte Consultoria (consultoria e assessoria empresarial, implantação de tecnologia e IA na operação de PMEs) e AVA Connect (divisão de tecnologia: AVA Talk, AVA Cred, AVA Manager, AVA Growth e AVA Ponto).\n\n## Principais páginas\n- [Consultoria](${BASE()}/consultoria)\n- [AVA Connect](${BASE()}/ava-connect)\n- [Diagnóstico com IA](${BASE()}/diagnostico): grátis; nota geral, nota por área, riscos e oportunidades\n${FAMILIAS.map((f) => `\n## ${f.titulo}\n${f.itens.map((i) => `- [${i.nome}](${BASE()}/${f.id}/${i.slug}): ${i.h1}`).join('\n')}`).join('\n')}\n\n## Contato\n${EMPRESA.email} · ${EMPRESA.rua}, ${EMPRESA.cidade}/${EMPRESA.uf}\n`;
+const llms = () => `# Grupo Avantte\n\n> Grupo brasileiro com duas divisões: Avantte Consultoria (consultoria e assessoria empresarial, implantação de tecnologia e IA na operação de PMEs) e AVA Connect (divisão de tecnologia: AVA Talk, AVA Cred, AVA Manager, AVA Growth e AVA Ponto).\n\n## Principais páginas\n- [Consultoria](${BASE()}/consultoria)\n- [AVA Connect](${BASE()}/ava-connect)\n- [Diagnóstico com IA](${BASE()}/diagnostico): consultoria prévia feita por IA em cerca de 8 minutos; nota geral e de 10 áreas e impacto estimado por ano, grátis; relatório completo com plano de 90 dias por R$ 297, abatidos da consultoria\n${FAMILIAS.map((f) => `\n## ${f.titulo}\n${f.itens.map((i) => `- [${i.nome}](${BASE()}/${f.id}/${i.slug}): ${i.h1}`).join('\n')}`).join('\n')}\n\n## Contato\n${EMPRESA.email} · ${EMPRESA.rua}, ${EMPRESA.cidade}/${EMPRESA.uf}\n`;
 
 // ---------- roteador por domínio ----------
+
+// IndexNow: avisa Bing (que alimenta o Copilot e a busca do ChatGPT), Yandex e outros sempre que o site é publicado.
+const INDEXNOW_KEY = () => (process.env.GRUPO_INDEXNOW_KEY || crypto.createHash('sha256').update('indexnow:' + BASE()).digest('hex').slice(0, 32));
+let indexNowAvisado = false;
+function avisarIndexNow() {
+  if (indexNowAvisado || !process.env.RENDER) return;
+  indexNowAvisado = true;
+  const host = new URL(BASE()).host;
+  setTimeout(() => fetch('https://api.indexnow.org/indexnow', { method: 'POST', headers: { 'content-type': 'application/json; charset=utf-8' },
+    body: JSON.stringify({ host, key: INDEXNOW_KEY(), keyLocation: `${BASE()}/${INDEXNOW_KEY()}.txt`, urlList: rotasIndexaveis().map((u) => BASE() + u) }) })
+    .then((r) => console.log('[indexnow]', r.status)).catch((e) => console.error('[indexnow]', e.message)), 90000);
+}
 export function rotasGrupo(app) {
   const r = express.Router();
   const html = (fn) => (_req, res) => res.type('html').set('cache-control', 'public, max-age=600').send(fn());
@@ -401,6 +413,8 @@ export function rotasGrupo(app) {
   r.get('/sitemap.xml', (_req, res) => res.type('application/xml').send(sitemap()));
   r.get('/robots.txt', (_req, res) => res.type('text/plain').send(robots()));
   r.get('/llms.txt', (_req, res) => res.type('text/plain').send(llms()));
+  r.get(`/${INDEXNOW_KEY()}.txt`, (_req, res) => res.type('text/plain').send(INDEXNOW_KEY()));
+  avisarIndexNow();
   // Endereços do site antigo apontam para as páginas novas.
   for (const [de, para] of [['/business', '/consultoria'], ['/o-grupo', '/sobre'], ['/avantte-ia', '/ava-connect'], ['/ia', '/ava-connect'], ['/insights', '/desafios'], ['/global', '/sobre'], ['/capital', '/consultoria']])
     r.get(de, (_req, res) => res.redirect(301, para));
