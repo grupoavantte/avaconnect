@@ -129,4 +129,11 @@ details{padding:10px 14px}summary{font-size:14.5px}
 .cta{padding:20px 28px;margin-top:36px}.cta h2{font-size:clamp(18px,1.8vw,22px)}
 .chat{max-width:380px}
 .big{padding:20px}.big h3{font-size:19px}
+/* Ajuste 3: fotos sem sobrepor o formulário e sem cortar rostos. */
+.foto-band,.foto-band.solta{margin:28px auto 0}
+.foto-band .foto{aspect-ratio:3/1;box-shadow:none}
+.foto img{object-position:50% 30%}
+.frente .foto-card{aspect-ratio:16/8}
+.foto-card img{object-position:50% 25%}
+@media (max-width:640px){.foto-band,.foto-band.solta{margin-top:20px}.foto-band .foto{aspect-ratio:16/9}}
 `;
