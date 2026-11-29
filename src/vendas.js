@@ -860,7 +860,7 @@ Como vender:
 }
 
 // ======================= Páginas públicas =======================
-function htmlEmailProposta(tenant, contact, p, link) {
+export function htmlEmailProposta(tenant, contact, p, link) {
   const itens = JSON.parse(p.itens);
   return `<div style="font-family:Arial,sans-serif;max-width:620px;margin:auto;color:#1d2433">
   <div style="background:#071430;color:#fff;padding:20px 24px;border-radius:10px 10px 0 0"><div style="font-size:13px;opacity:.8">${esc(tenant.nome)}</div>
@@ -872,7 +872,8 @@ function htmlEmailProposta(tenant, contact, p, link) {
   <tr><td style="padding:10px 0;font-weight:bold">Total</td><td style="text-align:right;font-weight:bold;font-size:18px">${brl(p.total)}</td></tr></table>
   ${p.condicao_pagamento ? `<p><b>Pagamento:</b> ${esc(p.condicao_pagamento)}</p>` : ''}${p.observacoes ? `<p><b>Observações:</b> ${esc(p.observacoes)}</p>` : ''}
   <p>Válida até ${p.validade.split('-').reverse().join('/')}.</p>
-  <p style="text-align:center;margin:26px 0"><a href="${link}" style="background:linear-gradient(90deg,#1f6fff,#12d8c4);color:#fff;text-decoration:none;padding:13px 26px;border-radius:9px;font-weight:bold">Ver e aprovar a proposta</a></p>
+  <p style="text-align:center;margin:26px 0"><a href="${link}" style="background-color:#1f6fff;background-image:linear-gradient(90deg,#1f6fff,#12d8c4);color:#ffffff;text-decoration:none;padding:13px 26px;border-radius:9px;font-weight:bold;display:inline-block">Ver e aprovar a proposta</a></p>
+  <p style="text-align:center;font-size:13px;color:#6b7385">Se o botão não aparecer, copie este endereço e cole no navegador:<br><a href="${link}" style="color:#1f6fff;word-break:break-all">${link}</a></p>
   <p style="font-size:13px;color:#6b7385">Dúvidas? Responda este e-mail ou fale com a ${esc(tenant.nome_assistente)} no WhatsApp.</p></div></div>`;
 }
 

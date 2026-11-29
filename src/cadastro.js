@@ -162,7 +162,8 @@ export async function ativarConta(tenantId) {
   if (dono) await sendEmail({ nome: 'AVA Connect' }, { to: dono.email, subject: 'Sua conta AVA Connect está ativa',
     html: `<div style="font-family:Arial,sans-serif;font-size:15px;color:#1d2433;max-width:560px"><p>Olá, ${dono.nome.split(' ')[0]}!</p>
       <p>Pagamento confirmado e conta <b>${t.nome}</b> ativada. Entre no painel e termine o passo a passo para colocar a sua assistente no ar.</p>
-      <p style="margin:24px 0"><a href="${publicUrl()}/app" style="background:linear-gradient(90deg,#1f6fff,#12d8c4);color:#fff;text-decoration:none;padding:12px 22px;border-radius:9px;font-weight:bold">Entrar no painel</a></p>
+      <p style="margin:24px 0"><a href="${publicUrl()}/app" style="background-color:#1f6fff;background-image:linear-gradient(90deg,#1f6fff,#12d8c4);color:#ffffff;text-decoration:none;padding:12px 22px;border-radius:9px;font-weight:bold;display:inline-block">Entrar no painel</a></p>
+      <p style="color:#6b7385;font-size:13px">Se o botão não aparecer, copie este endereço e cole no navegador:<br><a href="${publicUrl()}/app" style="color:#1f6fff;word-break:break-all">${publicUrl()}/app</a></p>
       <p style="color:#6b7385;font-size:13px">${{ anual: 'O plano anual renova automaticamente a cada 12 meses.', contrato: `Seu contrato é de 12 meses, com as parcelas cobradas automaticamente todo mês. Nos primeiros ${GARANTIA_DIAS()} dias você pode cancelar sem multa.`, mensal: 'A mensalidade é cobrada automaticamente todo mês.' }[cicloValido(t.ciclo)]} Dúvidas: contato@grupoavantte.com.br</p></div>`,
     text: `Conta ativada. Entre em ${publicUrl()}/app` }).catch(() => {});
   await avisarAvantte(`✅ ${t.nome} pagou e foi ativada (plano ${getPlan(t.plano).nome} ${nomeCiclo(t.ciclo)}).`).catch(() => {});
