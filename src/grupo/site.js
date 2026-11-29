@@ -15,6 +15,7 @@ import { SOLUCOES } from './solucoes.js';
 import { PRODUTOS_AVA, FRENTES, REDIRECIONA } from './servicos.js';
 import { tokenFormAvantte, tokenChatAvantte } from '../canais.js';
 import { pixelHead } from '../pixel.js';
+import { criarDiagnosticoWeb } from './diagnostico-web.js';
 
 const HOSTS = () => (process.env.GRUPO_HOSTS || 'grupoavantte.com.br,www.grupoavantte.com.br').split(',').map((h) => h.trim().toLowerCase()).filter(Boolean);
 const BASE = () => (process.env.GRUPO_URL || 'https://grupoavantte.com.br').replace(/\/$/, '');
@@ -304,19 +305,6 @@ function avaConnect() {
     corpo, schema: [crumbLd([['Início', '/'], ['AVA Connect', '/ava-connect']])], produto: 'AVA Talk' });
 }
 
-function diagnostico() {
-  const setorSel = `<label>Setor<select name="setor"><option value="">Selecione</option>${SETORES.map((s) => `<option>${esc(s.nome)}</option>`).join('')}<option>Outro</option></select></label>`;
-  const faq = [['O que é avaliado?', 'Estratégia, vendas, marketing, atendimento, financeiro, precificação, processos, pessoas, tecnologia e sucessão.'], ['Quanto custa?', 'O diagnóstico é gratuito: você recebe a nota geral, a nota de cada área e o mapa de riscos e oportunidades. Se quiser o detalhamento e o plano de ação, o valor aparece no final, antes de qualquer pagamento.'], ['Como recebo?', 'A AVA conduz o diagnóstico pelo WhatsApp e envia o resultado por lá e por e-mail.']];
-  const corpo = `<div class="top"><div class="hero"><div><div class="eyebrow">Diagnóstico com IA</div><h1>Descubra onde a sua empresa <em>está travando.</em></h1>
-<p class="lead">Em cerca de 5 minutos de conversa com a AVA, você recebe de graça a nota da sua empresa, a nota de cada área, os riscos que já estão custando caro e as maiores oportunidades de ganho.</p>
-<div class="tags">${['Estratégia', 'Vendas', 'Marketing', 'Atendimento', 'Financeiro', 'Precificação', 'Processos', 'Pessoas', 'Tecnologia', 'Sucessão'].map((d) => `<a href="#diag" style="pointer-events:none">${d}</a>`).join('')}</div></div>
-<div id="diag">${formulario({ origem: 'diagnostico', titulo: 'Começar o diagnóstico', botao: 'Começar pelo WhatsApp', mensagem: 'Quero fazer o diagnóstico da minha empresa.', extra: setorSel })}</div></div></div>
-${fotoBand('diagnostico', 'Empresário fazendo o diagnóstico da empresa pelo celular')}
-<section class="sec"><h2>Como funciona</h2>${cards([['Conversa com a AVA', 'Perguntas objetivas pelo WhatsApp, no seu ritmo.'], ['Nota, riscos e oportunidades', 'Resultado na hora, de graça: a nota de cada área e onde estão os maiores riscos e ganhos.'], ['Detalhamento e plano', 'Se quiser, você libera o que causa cada risco, as melhorias de cada área e o plano de ação de 90 dias.']])}</section>
-<section class="sec" style="max-width:860px"><h2>Perguntas frequentes</h2>${faqHtml(faq)}</section>`;
-  return pagina({ rota: '/diagnostico', titulo: 'Diagnóstico empresarial grátis com IA | Grupo Avantte', descricao: 'Em 5 minutos, a nota da sua empresa, a nota de cada área e o mapa de riscos e oportunidades. Grátis, pelo WhatsApp com a AVA.',
-    corpo, schema: [faqLd(faq), crumbLd([['Início', '/'], ['Diagnóstico', '/diagnostico']])], produto: 'Avantte Consultoria' });
-}
 
 function sobre() {
   const corpo = `<div class="top"><div class="hero" style="padding-bottom:56px"><div><div class="eyebrow">Sobre o grupo</div><h1>Um grupo que une quem pensa a gestão <em>e quem constrói a tecnologia.</em></h1>
@@ -371,7 +359,7 @@ export function rotasGrupo(app) {
   r.get('/', html(home));
   r.get('/consultoria', html(consultoria));
   r.get('/ava-connect', html(avaConnect));
-  r.get('/diagnostico', html(diagnostico));
+  criarDiagnosticoWeb({ pagina, esc, faqHtml, foto, BASE, EMPRESA, OK })(r);
   r.get('/sobre', html(sobre));
   r.get('/contato', html(contato));
   r.get('/obrigado', (_req, res) => res.type('html').set('cache-control', 'no-store').send(obrigado()));
@@ -387,7 +375,7 @@ export function rotasGrupo(app) {
   for (const [de, para] of [['/business', '/consultoria'], ['/o-grupo', '/sobre'], ['/avantte-ia', '/ava-connect'], ['/ia', '/ava-connect'], ['/insights', '/desafios'], ['/global', '/sobre'], ['/capital', '/consultoria']])
     r.get(de, (_req, res) => res.redirect(301, para));
   // Formulários (/f/TOKEN) e chat seguem para as rotas do AVA; o resto é 404 do grupo.
-  r.use((req, res, next) => (/^\/(f|api|w)\//.test(req.path) ? next() : res.status(404).type('html').send(naoEncontrada())));
+  r.use((req, res, next) => (/^\/(f|api|w|brand)\//.test(req.path) ? next() : res.status(404).type('html').send(naoEncontrada())));
 
   app.use((req, res, next) => {
     const host = String(req.hostname || '').toLowerCase();

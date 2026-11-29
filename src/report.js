@@ -47,14 +47,14 @@ function pagina(titulo, corpo) {
 <style>${CSS}</style></head><body>${corpo}</body></html>`;
 }
 
-export function paginaRelatorio(diag, tenant, contact) {
+export function paginaRelatorio(diag, tenant, contact, opts = {}) {
   if (diag.status !== 'pago') {
     return pagina('Relatório aguardando pagamento', `<div class="wrap"><div class="card" style="text-align:center;margin-top:40px">
       <h2>Seu relatório está quase pronto</h2><p>Ele é liberado assim que o pagamento for confirmado.</p>
       ${diag.pagamento_url ? `<p><a class="btn" href="${esc(diag.pagamento_url)}">Pagar ${brl(diag.valor)}</a></p>` : ''}</div></div>`);
   }
   const d = dadosRelatorio(diag);
-  const nomeEmpresa = contact.nome ? `Empresa de ${contact.nome}` : 'Sua empresa';
+  const nomeEmpresa = opts.empresa || (contact.nome ? `Empresa de ${contact.nome}` : 'Sua empresa');
   const ordem = [...d.areas].sort((a, b) => a.nota - b.nota);
   return pagina(`Diagnóstico Empresarial — ${tenant.nome}`, `
 <header class="top"><div class="wrap">
@@ -90,7 +90,7 @@ export function paginaRelatorio(diag, tenant, contact) {
 
   <section class="card cta"><h2>Quer ajuda para colocar o plano em prática?</h2>
     <p>Nossa equipe faz uma <b>reunião gratuita</b> para montar com você o plano de implantação dessas melhorias.
-    ${tenant.link_agendamento ? `<br><a href="${esc(tenant.link_agendamento)}">Agendar minha reunião gratuita →</a>` : ' Responda no WhatsApp para agendar.'}</p></section>
+    ${opts.agendar ? `<br><a href="${esc(opts.agendar)}">Agendar minha reunião de consultoria →</a>` : tenant.link_agendamento ? `<br><a href="${esc(tenant.link_agendamento)}">Agendar minha reunião gratuita →</a>` : ' Responda no WhatsApp para agendar.'}</p></section>
 
   <p class="note">Este diagnóstico é uma análise de gestão baseada nas respostas informadas. Não substitui parecer contábil, jurídico ou tributário.
   Para salvar em PDF, use a opção Imprimir do seu navegador.</p>

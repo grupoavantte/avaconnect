@@ -20,7 +20,7 @@ export async function asaas(path, body, key = KEY) {
 }
 
 /** Cria o link de pagamento do diagnóstico. Retorna { ref, url }. */
-export async function criarCobrancaDiagnostico(tenant, diag) {
+export async function criarCobrancaDiagnostico(tenant, diag, { retorno } = {}) {
   if (PAY_MODE === 'teste' && !SIMULADO_LIBERADO) throw new Error('Asaas não configurado');
   if (PAY_MODE === 'teste') return { ref: `teste-${diag.id}`, url: `${publicUrl()}/pagar/${diag.token}` };
   const link = await asaas('/paymentLinks', {
@@ -32,7 +32,7 @@ export async function criarCobrancaDiagnostico(tenant, diag) {
     dueDateLimitDays: 3,
     externalReference: diag.token,
     notificationEnabled: false,
-    callback: { successUrl: `${publicUrl()}/relatorio/${diag.token}`, autoRedirect: true },
+    callback: { successUrl: retorno || `${publicUrl()}/relatorio/${diag.token}`, autoRedirect: true },
   });
   return { ref: link.id, url: link.url };
 }
