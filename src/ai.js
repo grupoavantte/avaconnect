@@ -182,7 +182,7 @@ export async function generateReply(tenant, historico, executeTool, contextoClie
       },
       body: JSON.stringify({
         model: modelFor(tenant),
-        max_tokens: 700,
+        max_tokens: 1200,
         // Cache do prompt (ferramentas + instruções + base de conhecimento): reduz o custo de entrada em ~90%.
         system: [{ type: 'text', text: buildSystemPrompt(tenant), cache_control: { type: 'ephemeral' } },
           ...(contextoCliente ? [{ type: 'text', text: `Contexto deste cliente: ${contextoCliente}` }] : [])],
@@ -196,7 +196,8 @@ export async function generateReply(tenant, historico, executeTool, contextoClie
 
     const toolUses = data.content.filter((c) => c.type === 'tool_use');
     if (data.stop_reason !== 'tool_use' || !toolUses.length) {
-      const texto = data.content.filter((c) => c.type === 'text').map((c) => c.text).join('\n').trim();
+      let texto = data.content.filter((c) => c.type === 'text').map((c) => c.text).join('\n').trim();
+      if (data.stop_reason === 'max_tokens') texto = cortarNaUltimaFrase(texto); // cortada pelo limite: não mandar frase pela metade
       return { texto, ferramentas };
     }
     const results = [];
@@ -208,6 +209,14 @@ export async function generateReply(tenant, historico, executeTool, contextoClie
     messages.push({ role: 'user', content: results });
   }
   return { texto: 'Vou confirmar com a equipe e já te retorno.', ferramentas };
+}
+
+/** Se a resposta foi cortada pelo limite, mantém só até a última frase inteira. */
+export function cortarNaUltimaFrase(texto) {
+  const t = String(texto || '').trim();
+  if (/[.!?…)]$/.test(t)) return t;
+  const i = Math.max(...['. ', '! ', '? ', '.\n', '!\n', '?\n'].map((s) => t.lastIndexOf(s)));
+  return i > 0 ? t.slice(0, i + 1).trim() : t;
 }
 
 // ---------- Modo demonstração (sem chave de API) ----------
