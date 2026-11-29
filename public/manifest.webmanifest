@@ -1,0 +1,17 @@
+{
+  "name": "AVA Talk",
+  "short_name": "AVA Talk",
+  "description": "Atendimento e vendas com IA no WhatsApp",
+  "lang": "pt-BR",
+  "start_url": "/app",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#071430",
+  "theme_color": "#071430",
+  "icons": [
+    { "src": "/brand/ava-talk-app-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/brand/ava-talk-app-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/brand/ava-talk-app-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
