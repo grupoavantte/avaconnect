@@ -79,12 +79,13 @@ function renovarConvite(user) {
   return `${publicUrl()}/convite/${token}`;
 }
 
-async function emailConvite(user, link, tenantNome, assunto = 'Seu acesso ao AVA Connect') {
+export async function emailConvite(user, link, tenantNome, assunto = 'Seu acesso ao AVA Connect') {
   return sendEmail({ nome: 'AVA Connect' }, { to: user.email, subject: assunto,
     html: `<div style="font-family:Arial,sans-serif;font-size:15px;color:#1d2433;max-width:560px">
       <p>Olá, ${esc(user.nome.split(' ')[0])}!</p>
       <p>${tenantNome ? `Você recebeu acesso ao painel do AVA Connect da <b>${esc(tenantNome)}</b>.` : 'Seu acesso ao AVA Connect está pronto.'} Clique no botão para criar sua senha:</p>
-      <p style="margin:24px 0"><a href="${link}" style="background:linear-gradient(90deg,#1f6fff,#12d8c4);color:#fff;text-decoration:none;padding:12px 22px;border-radius:9px;font-weight:bold">Criar minha senha</a></p>
+      <p style="margin:24px 0"><a href="${link}" style="background-color:#1f6fff;background-image:linear-gradient(90deg,#1f6fff,#12d8c4);color:#ffffff;text-decoration:none;padding:12px 22px;border-radius:9px;font-weight:bold;display:inline-block">Criar minha senha</a></p>
+      <p style="color:#6b7385;font-size:13px">Se o botão não aparecer, copie este endereço e cole no navegador:<br><a href="${link}" style="color:#1f6fff;word-break:break-all">${link}</a></p>
       <p style="color:#6b7385;font-size:13px">O link vale por 7 dias. AVA Connect by Avantte · contato@grupoavantte.com.br</p></div>`,
     text: `Crie sua senha no AVA Connect: ${link}` });
 }
