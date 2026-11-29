@@ -31,6 +31,7 @@ import { rotasArquivos, arquivosRouter } from './arquivos.js';
 import { fichaRouter } from './ficha.js';
 import { linksRouter } from './links.js';
 import { rotasCadastro, eventoAssinatura, situacaoConta } from './cadastro.js';
+import { excluirEmpresa } from './empresas-excluir.js';
 
 Object.assign(HANDLERS, VENDAS_HANDLERS);
 import { paginaRelatorio, paginaPagamentoTeste } from './report.js';
@@ -332,6 +333,13 @@ api.post('/plataforma/usuarios', adminOnly, (req, res) => {
   if (!b.nome || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(b.email || '')) return res.status(400).json({ erro: 'Informe nome e e-mail válidos' });
   if (db.prepare('SELECT 1 FROM users WHERE email = ?').get(b.email.trim().toLowerCase())) return res.status(409).json({ erro: 'E-mail já cadastrado' });
   res.status(201).json({ link_convite: convidarUsuario({ nome: b.nome, email: b.email, telefone: b.telefone || null, papel: 'plataforma' }).link });
+});
+
+// Exclusão definitiva (só administrador; exige digitar o nome da empresa).
+api.delete('/tenants/:id', adminOnly, (req, res) => {
+  const r = excluirEmpresa(req.params.id, req.body?.confirmar_nome);
+  if (r.erro) return res.status(r.status).json({ erro: r.erro });
+  res.json({ ok: true });
 });
 
 api.post('/tenants/:id/rotate-token', adminOnly, (req, res) => {

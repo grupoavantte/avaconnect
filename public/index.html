@@ -1872,11 +1872,11 @@ async function empresas() {
       <div><label>Nome do dono</label><input id="ne_dnome"></div><div><label>E-mail do dono</label><input id="ne_demail" type="email"></div><div><label>WhatsApp do dono</label><input id="ne_dtel" placeholder="5524999999999"></div></div>
     <label>Agentes iniciais</label><div class="row">${Object.entries(mods.modelos).map(([k, m]) => `<label style="margin:0;display:flex;gap:5px;align-items:center"><input type="checkbox" data-nm="${k}" ${['recepcao','vendas'].includes(k) ? 'checked' : ''} style="width:auto">${esc(m.nome)}</label>`).join('')}</div>
     <div class="row" style="margin-top:12px"><button class="btn primary" id="ne_add">Cadastrar e gerar convite</button></div><div id="ne_res" class="muted" style="margin-top:10px"></div></div>
-    <div class="card" style="margin-bottom:14px"><table><thead><tr><th>Empresa</th><th>Plano</th><th>Status</th><th>Implantação</th><th>Conversas no mês</th></tr></thead><tbody>
+    <div class="card" style="margin-bottom:14px"><table><thead><tr><th>Empresa</th><th>Plano</th><th>Status</th><th>Implantação</th><th>Conversas no mês</th><th></th></tr></thead><tbody>
     ${list.map((t, i) => { const p = prog[i]; const pct = p ? Math.round(100 * p.concluidos / p.total) : 0;
       return `<tr class="click" data-id="${t.id}"><td><b>${esc(t.nome)}</b><div class="muted" style="font-size:12px">desde ${when(t.criado_em)}</div></td><td>${t.plano}</td>
-      <td><span class="pill ${t.status}">${t.status}</span></td><td style="min-width:140px">${pct}%<div class="bar"><i style="width:${pct}%"></i></div></td><td>${t.uso.conversas} / ${t.limite}</td></tr>`; }).join('')
-      || '<tr><td colspan="5" class="muted">Nenhuma empresa ainda.</td></tr>'}</tbody></table></div>
+      <td><span class="pill ${t.status}">${t.status}</span></td><td style="min-width:140px">${pct}%<div class="bar"><i style="width:${pct}%"></i></div></td><td>${t.uso.conversas} / ${t.limite}</td><td><button class="btn small danger" data-exc="${t.id}">Excluir</button></td></tr>`; }).join('')
+      || '<tr><td colspan="6" class="muted">Nenhuma empresa ainda.</td></tr>'}</tbody></table></div>
     <div class="card pad"><b>Equipe da plataforma (Avantte)</b><p class="muted" style="margin:4px 0 8px">Veem e administram todas as empresas.</p>
       <ul style="margin:0 0 10px;padding-left:18px">${plats.map((u) => `<li>${esc(u.nome)} · ${esc(u.email)}${u.pendente ? ' <span class="pill humano">convite pendente</span>' : ''}</li>`).join('')}</ul>
       <div class="row"><input id="pu_nome" placeholder="Nome" style="max-width:200px"><input id="pu_email" type="email" placeholder="E-mail" style="max-width:260px"><button class="btn" id="pu_add">Convidar</button></div><div id="pu_res" class="muted" style="margin-top:8px"></div></div>`;
@@ -1890,6 +1890,15 @@ async function empresas() {
     } catch (e) { toast(e.message); } };
   $('#pu_add').onclick = async () => { try { const r = await api('/plataforma/usuarios', { method:'POST', body:{ nome: $('#pu_nome').value.trim(), email: $('#pu_email').value.trim() } });
     $('#pu_res').innerHTML = `Link para criar a senha: <code>${esc(r.link_convite)}</code>`; } catch (e) { toast(e.message); } };
+  document.querySelectorAll('[data-exc]').forEach((bt) => (bt.onclick = async (ev) => {
+    ev.stopPropagation();
+    const t = list.find((x) => x.id == bt.dataset.exc);
+    if (!confirm('Tem certeza que quer EXCLUIR a empresa "' + t.nome + '"?\n\nIsso apaga conversas, contatos, vendas e agenda dela e NÃO dá para desfazer.')) return;
+    const nome = prompt('Para confirmar, digite o nome da empresa:\n' + t.nome);
+    if (nome === null) return;
+    try { await api('/tenants/' + t.id, { method: 'DELETE', body: { confirmar_nome: nome } }); toast('Empresa excluída'); await loadTenants(); await empresas(); }
+    catch (e) { toast(e.message); }
+  }));
   document.querySelectorAll('tr[data-id]').forEach((r) => (r.onclick = async () => { TENANT = list.find((t) => t.id == r.dataset.id); $('#tenantSel').value = TENANT.id; go('inicio'); }));
 }
 
