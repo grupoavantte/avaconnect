@@ -26,6 +26,7 @@ import { metaRouter } from './meta.js';
 import { garantirAvantte } from './seed.js';
 import { rotasSeo, limparCacheSite } from './seo.js';
 import { rotasCanais, canaisRouter } from './canais.js';
+import { rotasSocial } from './social.js';
 import { rotasArquivos, arquivosRouter } from './arquivos.js';
 import { fichaRouter } from './ficha.js';
 import { linksRouter } from './links.js';
@@ -53,6 +54,7 @@ app.get('/health', (_req, res) => res.json({ ok: true, ia: AI_MODE, pagamentos: 
 rotasGrupo(app);     // grupoavantte.com.br: site do Grupo Avantte (decidido pelo domínio)
 rotasSeo(app);       // / (site com dados estruturados), /robots.txt, /sitemap.xml, /llms.txt
 rotasCanais(app);    // /w/TOKEN.js (chat no site), /f/TOKEN (formulários), /inbound/email/TOKEN
+rotasSocial(app);    // /webhooks/meta — avisos do Instagram e Facebook (etapa 2a: só recebe, não responde)
 rotasArquivos(app);  // /a/TOKEN/nome — arquivos da biblioteca (fotos, PDFs, vídeos) enviados pela IA
 app.get(['/entrar', '/app', '/app/*'], (_req, res) => res.sendFile(path.resolve('public/index.html')));
 app.get('/cadastro', (_req, res) => res.type('html').send(comPixel(fs.readFileSync(path.resolve('public/cadastro.html'), 'utf8'), 'AVA Talk')));
