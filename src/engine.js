@@ -2,7 +2,8 @@ import { possivelComprovante } from './gateways.js';
 import { executarFerramentaArquivos, textoArquivo, urlArquivo } from './arquivos.js';
 import { marcarOrigem, contextoLink } from './links.js';
 import { executarFerramentaFicha, contextoFicha, travaFicha } from './ficha.js';
-import { contextoCanal, contarConversa, vincularCodigoSite } from './canais.js';
+import { contextoCanal, contarConversa, vincularCodigoSite, vincularRedeSocial } from './canais.js';
+import { canalSocial } from './ganchos.js';
 import { sendEmail } from './email.js';
 import { distribuir, entrarNaCarteira, antesDeAtender } from './operacao.js';
 // Orquestra uma mensagem recebida: contato -> conversa -> IA/humano -> resposta.
@@ -159,6 +160,7 @@ export async function handleIncoming(tenantBase, { telefone, nome, texto, waId =
 
   const contact = upsertContact(tenant.id, telefone, nome);
   if (canal === 'whatsapp') vincularCodigoSite(tenant, contact, texto); // veio do chat do site com o código S123
+  if (canal === 'whatsapp') vincularRedeSocial(tenant, contact);        // já tinha informado este número no Instagram/Facebook
   // Nota da pesquisa de satisfação, "SAIR" das campanhas e respostas a campanhas.
   const pre = await antesDeAtender(tenant, contact, texto, canal);
   if (pre?.tratada) {
@@ -260,6 +262,10 @@ export async function humanReply(conv, texto, userId = null) {
   if (conv.status !== 'humano' || (userId && !conv.atendente_id)) db.prepare("UPDATE conversations SET status = 'humano', atendente_id = COALESCE(atendente_id, ?) WHERE id = ?").run(userId, conv.id);
   entrarNaCarteira(conv, userId);
   if (conv.canal === 'whatsapp') await sendText(tenant, contact.telefone, texto);
+  if ((conv.canal === 'instagram' || conv.canal === 'facebook') && canalSocial.enviar) {
+    // Fora da janela de 24h da Meta a mensagem não sai: fica registrada e vira tarefa para a equipe.
+    await canalSocial.enviar(tenant, contact, texto, { tarefa: `Resposta do atendente NÃO enviada pelo ${conv.canal === 'instagram' ? 'Instagram' : 'Facebook'}` });
+  }
   if (conv.canal === 'email' && contact.email) {
     const assunto = db.prepare("SELECT conteudo FROM messages WHERE conversation_id = ? AND autor = 'cliente' ORDER BY id LIMIT 1").get(conv.id)?.conteudo.match(/^Assunto: (.+)$/m)?.[1];
     await sendEmail(tenant, { to: contact.email, subject: assunto ? (/^re:/i.test(assunto) ? assunto : `Re: ${assunto}`) : `Contato com ${tenant.nome}`,

@@ -1,8 +1,14 @@
-// Redes sociais da Meta (Instagram e Facebook) — etapa 2a: RECEBER os avisos da Meta.
-// Aqui só existem: as tabelas, a verificação do endereço, a conferência da assinatura e a leitura dos avisos.
-// Nada é respondido nem enviado nesta etapa; avisos de contas ainda não conectadas são descartados.
+// Redes sociais da Meta (Instagram e Facebook).
+// Etapa 2a: tabelas, verificação do endereço, conferência da assinatura e leitura dos avisos.
+// Etapa 2b: mensagens do Direct e do Messenger entram no mesmo atendimento do WhatsApp (mesma IA, CRM e loja)
+//           e a resposta volta pela Meta, dentro da janela de 24h. Contas não conectadas continuam sendo descartadas.
+// Comentários e gatilhos: etapa 2d.
 import crypto from 'node:crypto';
-import { db } from './db.js';
+import { db, logActivity } from './db.js';
+import { handleIncoming } from './engine.js';
+import { garantirLead } from './vendas.js';
+import { telefoneNoTexto, contatoDoWhatsapp, unirContatos } from './canais.js';
+import { canalSocial } from './ganchos.js';
 
 // ---------- Estrutura (só tabelas novas) ----------
 db.exec(`
@@ -108,16 +114,178 @@ export function interpretarAviso(body) {
   return eventos;
 }
 
-/**
- * Etapa 2a: separa os eventos por conta conectada. Ainda NÃO responde nada e NÃO grava conversa.
- * Devolve quantos eventos eram de contas conhecidas e quantos foram descartados.
- */
-export function processarEventos(eventos) {
-  const r = { recebidos: eventos.length, deContasConectadas: 0, descartados: 0 };
-  for (const e of eventos) {
-    const conta = db.prepare("SELECT id FROM social_contas WHERE rede = ? AND conta_id = ? AND status = 'ativa'").get(e.rede, e.contaId);
-    if (conta) r.deContasConectadas++; else r.descartados++;
+// ---------- Envio pela Meta ----------
+const V = process.env.META_GRAPH_VERSION || process.env.WA_GRAPH_VERSION || 'v21.0';
+const API = (rede) => (rede === 'instagram' ? `https://graph.instagram.com/${V}` : `https://graph.facebook.com/${V}`);
+const NOME_REDE = { instagram: 'Instagram', facebook: 'Facebook' };
+const JANELA_MS = 23.5 * 3600e3; // a Meta dá 24h; deixamos uma folga
+
+// O token fica só no banco e nunca vai para log. (A cifra com chave própria entra junto da conexão pelo painel, etapa 2c.)
+const tokenDaConta = (conta) => conta.token;
+
+/** Quebra o texto em mensagens que cabem no limite da Meta (o Instagram aceita ~1000 bytes por mensagem). */
+export function partirTexto(texto, max = 900) {
+  const t = String(texto || '').trim();
+  if (!t) return [];
+  const bytes = (s) => Buffer.byteLength(s);
+  if (bytes(t) <= max) return [t];
+  const out = []; let atual = '';
+  const empurra = (p) => {
+    const junto = atual ? `${atual}\n${p}` : p;
+    if (bytes(junto) <= max) { atual = junto; return; }
+    if (atual) { out.push(atual); atual = ''; }
+    if (bytes(p) <= max) { atual = p; return; }
+    let linha = '';
+    for (const w of p.split(/\s+/)) {
+      let palavra = w;
+      while (bytes(palavra) > max) {
+        const cs = Array.from(palavra); let i = cs.length;
+        while (bytes(cs.slice(0, i).join('')) > max) i--;
+        if (linha) { out.push(linha); linha = ''; }
+        out.push(cs.slice(0, i).join('')); palavra = cs.slice(i).join('');
+      }
+      const cand = linha ? `${linha} ${palavra}` : palavra;
+      if (bytes(cand) <= max) linha = cand; else { out.push(linha); linha = palavra; }
+    }
+    atual = linha;
+  };
+  for (const p of t.split(/\n+/)) if (p.trim()) empurra(p.trim());
+  if (atual) out.push(atual);
+  return out;
+}
+
+async function postar(conta, destinatarioId, message) {
+  let res;
+  try {
+    res = await fetch(`${API(conta.rede)}/me/messages`, {
+      method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${tokenDaConta(conta)}` },
+      body: JSON.stringify({ recipient: { id: destinatarioId }, ...(conta.rede === 'facebook' ? { messaging_type: 'RESPONSE' } : {}), message }),
+    });
+  } catch (e) { console.error('[meta] sem conexão ao enviar', e.message); return { ok: false, erro: e.message }; }
+  const data = await res.json().catch(() => ({}));
+  if (res.ok) return { ok: true, data };
+  console.error('[meta] erro ao enviar', conta.rede, res.status, data?.error?.code, data?.error?.message);
+  if (data?.error?.code === 190) {
+    db.prepare("UPDATE social_contas SET status = 'erro', erro = ? WHERE id = ?").run('Acesso expirado ou removido. Conecte a conta de novo.', conta.id);
   }
+  return { ok: false, erro: data?.error?.message || String(res.status) };
+}
+
+const LINHA_IMAGEM = /^📷\s*(.*?)\s*(https?:\/\/\S+)$/;
+
+/** Entrega a lista de respostas da IA: foto vira imagem anexada, o resto vira texto curto. */
+async function entregar(conta, destinatarioId, respostas) {
+  let enviadas = 0;
+  for (const resp of respostas) {
+    const img = String(resp).match(LINHA_IMAGEM);
+    if (img) {
+      const r = await postar(conta, destinatarioId, { attachment: { type: 'image', payload: { url: img[2] } } });
+      if (r.ok) { enviadas++; if (img[1]) { const t = await postar(conta, destinatarioId, { text: partirTexto(img[1])[0] }); if (t.ok) enviadas++; } continue; }
+    }
+    for (const parte of partirTexto(resp)) { const r = await postar(conta, destinatarioId, { text: parte }); if (!r.ok) return { enviadas, erro: r.erro }; enviadas++; }
+  }
+  return { enviadas };
+}
+
+const dentroDaJanela = (contactId) => {
+  const t = db.prepare(`SELECT MAX(m.criado_em) t FROM messages m JOIN conversations c ON c.id = m.conversation_id
+    WHERE c.contact_id = ? AND m.autor = 'cliente'`).get(contactId).t;
+  return !!t && Date.now() - new Date(t.replace(' ', 'T') + 'Z') < JANELA_MS;
+};
+
+/**
+ * Envio por iniciativa da empresa (atendente humano, lembretes): só dentro da janela de 24h da Meta.
+ * Devolve { enviado, motivo }.
+ */
+export async function enviarSocial(tenant, contactBase, texto, { tarefa = null, vence = null } = {}) {
+  const contact = db.prepare('SELECT * FROM contacts WHERE id = ?').get(contactBase.id) || contactBase;
+  const m = String(contact.telefone || '').match(/^(ig|fb)_(.+)$/);
+  if (!m) return { enviado: false, motivo: 'contato sem rede social' };
+  const rede = m[1] === 'ig' ? 'instagram' : 'facebook';
+  const falhou = (motivo) => {
+    if (tarefa) {
+      // O negócio pode já ter passado para o contato do WhatsApp (quando o cliente informou o número).
+      const wa = contact.whatsapp_informado ? contatoDoWhatsapp(tenant.id, contact.whatsapp_informado) : null;
+      const lead = db.prepare('SELECT id FROM leads WHERE tenant_id = ? AND contact_id = ?').get(tenant.id, contact.id)
+        || (wa && db.prepare('SELECT id FROM leads WHERE tenant_id = ? AND contact_id = ?').get(tenant.id, wa.id))
+        || garantirLead(tenant, contact, null);
+      logActivity(tenant.id, lead.id, `${tarefa} — ${motivo}. Mensagem: "${String(texto).slice(0, 300)}"`, { tipo: 'tarefa', autor: 'sistema', vence_em: vence });
+    }
+    return { enviado: false, motivo };
+  };
+  const conta = (contact.social_conta_id && db.prepare("SELECT * FROM social_contas WHERE id = ? AND tenant_id = ? AND status = 'ativa'").get(contact.social_conta_id, tenant.id))
+    || db.prepare("SELECT * FROM social_contas WHERE tenant_id = ? AND rede = ? AND status = 'ativa' ORDER BY id LIMIT 1").get(tenant.id, rede);
+  if (!conta) return falhou('conta não conectada');
+  if (!dentroDaJanela(contact.id)) return falhou('fora da janela de 24h do ' + NOME_REDE[rede]);
+  const r = await entregar(conta, m[2], [texto]);
+  return r.erro ? falhou('a Meta recusou o envio') : { enviado: true };
+}
+canalSocial.enviar = enviarSocial;
+
+// ---------- Atendimento ----------
+if (!db.prepare('PRAGMA table_info(contacts)').all().some((c) => c.name === 'social_conta_id')) db.exec('ALTER TABLE contacts ADD COLUMN social_conta_id INTEGER');
+
+const filas = new Map(); // uma mensagem por vez por cliente, para as respostas não se embaralharem
+const emFila = (chave, fn) => {
+  const anterior = filas.get(chave) || Promise.resolve();
+  const atual = anterior.catch(() => {}).then(fn);
+  filas.set(chave, atual);
+  atual.finally(() => { if (filas.get(chave) === atual) filas.delete(chave); }).catch(() => {});
+  return atual;
+};
+
+const textoDoEvento = (ev) => {
+  if (ev.texto) return (ev.resposta_story ? '(Respondeu a um story) ' : '') + ev.texto;
+  if (ev.anexos?.length) return `[O cliente enviou ${ev.anexos.includes('image') ? 'uma imagem' : ev.anexos.includes('audio') ? 'um áudio' : ev.anexos.includes('video') ? 'um vídeo' : 'um arquivo'}. Neste canal você ainda não consegue ver nem ouvir: peça com educação que ele escreva o que precisa.]`;
+  return '';
+};
+
+async function tratarMensagem(conta, ev) {
+  const tenant = db.prepare('SELECT * FROM tenants WHERE id = ?').get(conta.tenant_id);
+  if (!tenant) return;
+  const texto = textoDoEvento(ev);
+  if (!texto || !ev.de) return;
+  const chave = `${conta.rede === 'instagram' ? 'ig' : 'fb'}_${ev.de}`;
+  db.prepare('INSERT OR IGNORE INTO contacts (tenant_id, telefone) VALUES (?, ?)').run(tenant.id, chave);
+  db.prepare('UPDATE contacts SET social_conta_id = ? WHERE tenant_id = ? AND telefone = ?').run(conta.id, tenant.id, chave);
+  const r = await handleIncoming(tenant, { telefone: chave, nome: null, texto, waId: ev.mid || null, canal: conta.rede, agentId: conta.agent_id || null });
+  if (r.duplicada) return;
+  const contact = db.prepare('SELECT * FROM contacts WHERE tenant_id = ? AND telefone = ?').get(tenant.id, chave);
+  // Quem entra pelo Instagram/Facebook aparece no CRM com essa origem.
+  db.prepare("UPDATE leads SET origem = ? WHERE tenant_id = ? AND contact_id = ? AND origem = 'whatsapp'").run(conta.rede, tenant.id, contact.id);
+  const fone = telefoneNoTexto(ev.texto);
+  if (fone && contact.whatsapp_informado !== fone) {
+    db.prepare('UPDATE contacts SET whatsapp_informado = ? WHERE id = ?').run(fone, contact.id); contact.whatsapp_informado = fone;
+    const conv = r.conversation_id ? db.prepare('SELECT * FROM conversations WHERE id = ?').get(r.conversation_id) : null;
+    const lead = garantirLead(tenant, contact, conv);
+    db.prepare("UPDATE leads SET origem = ? WHERE id = ? AND origem = 'whatsapp'").run(conta.rede, lead.id);
+    logActivity(tenant.id, lead.id, `Cliente do ${NOME_REDE[conta.rede]} informou o WhatsApp ${fone}.`, { autor: 'sistema' });
+    const wa = contatoDoWhatsapp(tenant.id, fone);
+    if (wa) unirContatos(tenant, wa, contact);
+  }
+  if (r.respostas?.length) {
+    const e = await entregar(conta, ev.de, r.respostas);
+    if (e.erro) console.error(`[meta] resposta não entregue (${conta.rede}):`, e.erro);
+  }
+}
+
+/**
+ * Processa os eventos de contas conectadas: mensagens e botões entram no atendimento da IA.
+ * Comentários e menções ainda não são tratados (etapa 2d). Eventos de contas não conectadas são descartados.
+ */
+export async function processarEventos(eventos) {
+  const r = { recebidos: eventos.length, deContasConectadas: 0, descartados: 0, atendidos: 0 };
+  const tarefas = [];
+  for (const e of eventos) {
+    const conta = db.prepare("SELECT * FROM social_contas WHERE rede = ? AND conta_id = ? AND status = 'ativa'").get(e.rede, e.contaId);
+    if (!conta) { r.descartados++; continue; }
+    r.deContasConectadas++;
+    if (e.tipo === 'mensagem' || e.tipo === 'botao') {
+      r.atendidos++;
+      tarefas.push(emFila(`${conta.id}:${e.de}`, () => tratarMensagem(conta, e)).catch((err) => console.error('[meta] erro ao atender:', err.message)));
+    }
+  }
+  await Promise.all(tarefas);
   return r;
 }
 
@@ -128,10 +296,11 @@ export function rotasSocial(app) {
   });
   app.post('/webhooks/meta', (req, res) => {
     if (!assinaturaValida(req.rawBody, req.get('x-hub-signature-256'))) return res.sendStatus(401);
-    res.sendStatus(200); // responde rápido; o resto não pode derrubar o aviso
-    try {
-      const r = processarEventos(interpretarAviso(req.body));
-      if (r.recebidos) console.log(`[meta] avisos: ${r.recebidos} (de contas conectadas: ${r.deContasConectadas}, descartados: ${r.descartados})`);
-    } catch (e) { console.error('[meta] erro ao ler aviso:', e.message); }
+    res.sendStatus(200); // responde rápido; o atendimento segue em segundo plano
+    let eventos;
+    try { eventos = interpretarAviso(req.body); } catch (e) { return console.error('[meta] erro ao ler aviso:', e.message); }
+    processarEventos(eventos)
+      .then((r) => { if (r.recebidos) console.log(`[meta] avisos: ${r.recebidos} (de contas conectadas: ${r.deContasConectadas}, atendidos: ${r.atendidos}, descartados: ${r.descartados})`); })
+      .catch((e) => console.error('[meta] erro ao processar aviso:', e.message));
   });
 }

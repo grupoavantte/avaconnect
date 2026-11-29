@@ -159,7 +159,17 @@ export async function enviarAoCliente(tenantBase, contact, texto, { motivoTarefa
   let conv = db.prepare(`SELECT * FROM conversations WHERE contact_id = ? ORDER BY id DESC LIMIT 1`).get(contact.id);
   const simulador = conv?.canal === 'simulador';
   const conectado = !!tenant.wa_phone_number_id;
-  if (!simulador && conectado && !dentroDaJanela(contact.id)) {
+  const rede = /^(ig|fb)_/.test(String(contact.telefone || '')) ? (contact.telefone.startsWith('fb_') ? 'facebook' : 'instagram') : null;
+  if (rede && !simulador) {
+    // Instagram/Facebook: só dentro da janela de 24h da Meta e por quem está conectado; senão vira tarefa para a equipe.
+    // Quem decide (e cria a tarefa, se não der) é o módulo das redes sociais.
+    const r = canalSocial.enviar ? await canalSocial.enviar(tenant, contact, texto, { tarefa: motivoTarefa || 'Contato automático', vence: fmtLocal(agoraBR()).slice(0, 10) }) : null;
+    if (!r?.enviado) {
+      if (!r) logActivity(tenant.id, garantirLead(tenant, contact, conv).id, `${motivoTarefa || 'Contato automático'} — redes sociais indisponíveis. Mensagem sugerida: "${texto}"`,
+        { tipo: 'tarefa', autor: 'sistema', vence_em: fmtLocal(agoraBR()).slice(0, 10) });
+      return 'tarefa';
+    }
+  } else if (!simulador && conectado && !dentroDaJanela(contact.id)) {
     // Fora das 24h: modelo da fase (ex.: lembrete de pagamento) → modelo genérico de retomada → modelo legado → tarefa.
     const nome = primeiroNome(contact) || 'tudo bem';
     const tentativas = [modelo, { chave: 'ava_retomar_atendimento', params: [nome, tenant.nome_assistente || 'AVA', tenant.nome] }].filter(Boolean);
@@ -181,7 +191,7 @@ export async function enviarAoCliente(tenantBase, contact, texto, { motivoTarefa
   }
   if (!conv || conv.status === 'encerrada') {
     const r = db.prepare('INSERT INTO conversations (tenant_id, contact_id, canal, agent_id, numero_id) VALUES (?, ?, ?, ?, ?)')
-      .run(tenant.id, contact.id, simulador ? 'simulador' : 'whatsapp', tenant._agent_id ?? null, tenant._numero_id ?? null);
+      .run(tenant.id, contact.id, simulador ? 'simulador' : (rede || 'whatsapp'), tenant._agent_id ?? null, tenant._numero_id ?? null);
     conv = { id: r.lastInsertRowid, status: 'ia' };
   }
   db.prepare('INSERT INTO messages (conversation_id, autor, conteudo) VALUES (?, ?, ?)').run(conv.id, 'ia', texto);
@@ -421,7 +431,7 @@ function textoCobranca(charge, descAvista) {
 }
 
 // Outros módulos podem reagir a um pagamento confirmado (ex.: ativar a conta de quem se cadastrou pelo site).
-import { aoConfirmarPagamento } from './ganchos.js';
+import { aoConfirmarPagamento, canalSocial } from './ganchos.js';
 export { aoConfirmarPagamento };
 
 export async function confirmarPagamentoCobranca(charge) {

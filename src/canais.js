@@ -26,8 +26,8 @@ addCols('tenants', [
 addCols('contacts', [['email', 'TEXT'], ['whatsapp_informado', 'TEXT'], ['vinculo_site_conv', 'INTEGER'], ['nome_confirmado', 'INTEGER NOT NULL DEFAULT 0']]);
 addCols('usage', [['conversas_canais', 'INTEGER NOT NULL DEFAULT 0']]);
 
-export const CANAIS_EXTRAS = ['site', 'formulario', 'email'];
-export const NOME_CANAL = { whatsapp: 'WhatsApp', simulador: 'Simulador', site: 'Chat do site', formulario: 'Formulário', email: 'E-mail' };
+export const CANAIS_EXTRAS = ['site', 'formulario', 'email', 'instagram', 'facebook'];
+export const NOME_CANAL = { whatsapp: 'WhatsApp', simulador: 'Simulador', site: 'Chat do site', formulario: 'Formulário', email: 'E-mail', instagram: 'Instagram', facebook: 'Facebook' };
 
 export function tokenCanal(tenant) {
   if (tenant.canal_token) return tenant.canal_token;
@@ -60,6 +60,7 @@ export function telefoneNoTexto(t) {
 export function contextoCanal(canal, contact) {
   const partes = [];
   if (canal === 'site') partes.push('Canal: chat no site da empresa (a pessoa NÃO está no WhatsApp). Responda curto. Quando houver interesse real (orçamento, proposta, compra, agendamento), peça o nome e o WhatsApp para enviar a proposta e continuar o atendimento; não envie cobrança por aqui antes disso.');
+  if (canal === 'instagram' || canal === 'facebook') partes.push(`Canal: ${canal === 'instagram' ? 'Direct do Instagram' : 'Messenger do Facebook'} (a pessoa NÃO está no WhatsApp). Escreva mensagens curtas, em texto puro: sem markdown, sem asteriscos e sem listas longas. Você só consegue responder enquanto a pessoa estiver conversando (a janela da Meta é de 24 horas) e não há como reabrir a conversa depois; por isso, quando houver interesse real (orçamento, proposta, compra, agendamento), peça o nome e o WhatsApp cedo para continuar o atendimento por lá. Não envie link de pagamento nem cobrança antes de ter o nome e o WhatsApp. Você não consegue ver imagens, ouvir áudios nem abrir arquivos neste canal: se a pessoa mandar algo assim, peça com educação que escreva o que precisa.`);
   if (canal === 'email') partes.push('Canal: e-mail. Responda como um e-mail curto e cordial, em parágrafos, sem emojis e sem markdown. Se fizer sentido, ofereça continuar pelo WhatsApp.');
   if (contact?.id) {
     const c = db.prepare('SELECT nome, nome_confirmado FROM contacts WHERE id = ?').get(contact.id);
@@ -98,6 +99,51 @@ export function vincularCodigoSite(tenant, contact, texto) {
   const leadWa = db.prepare('SELECT 1 FROM leads WHERE tenant_id = ? AND contact_id = ?').get(tenant.id, contact.id);
   if (leadSite && !leadWa) db.prepare('UPDATE leads SET contact_id = ?, atualizado_em = datetime(\'now\') WHERE id = ?').run(contact.id, leadSite.id);
   if (leadSite) logActivity(tenant.id, leadSite.id, 'Cliente do chat do site continuou a conversa pelo WhatsApp.', { autor: 'sistema' });
+}
+
+/** Variantes do número do WhatsApp (a Meta às vezes entrega o celular brasileiro sem o 9). */
+function variantesFone(n) {
+  const s = String(n || '');
+  let m = s.match(/^55(\d{2})([6-9]\d{7})$/);
+  if (m) return [s, `55${m[1]}9${m[2]}`];
+  m = s.match(/^55(\d{2})9([6-9]\d{7})$/);
+  return m ? [s, `55${m[1]}${m[2]}`] : [s];
+}
+
+/** Junta quem veio de uma rede social (Instagram/Facebook) com o mesmo cliente no WhatsApp: nome, negócio e ficha. */
+export function unirContatos(tenant, wa, rede) {
+  if (!wa?.id || !rede?.id || wa.id === rede.id) return;
+  if (rede.nome && rede.nome_confirmado && !wa.nome_confirmado) {
+    db.prepare('UPDATE contacts SET nome = ?, nome_confirmado = 1 WHERE id = ?').run(rede.nome, wa.id); wa.nome = rede.nome; wa.nome_confirmado = 1;
+  }
+  const leadRede = db.prepare('SELECT * FROM leads WHERE tenant_id = ? AND contact_id = ?').get(tenant.id, rede.id);
+  if (!leadRede) return;
+  const leadWa = db.prepare('SELECT * FROM leads WHERE tenant_id = ? AND contact_id = ?').get(tenant.id, wa.id);
+  const origem = String(rede.telefone).startsWith('fb_') ? 'Facebook' : 'Instagram';
+  if (!leadWa) {
+    db.prepare("UPDATE leads SET contact_id = ?, atualizado_em = datetime('now') WHERE id = ?").run(wa.id, leadRede.id);
+    logActivity(tenant.id, leadRede.id, `Cliente do ${origem} continuou a conversa pelo WhatsApp.`, { autor: 'sistema' });
+  } else {
+    logActivity(tenant.id, leadWa.id, `Este cliente também conversou pelo ${origem} (negócio ${leadRede.id} do ${origem} mantido à parte).`, { autor: 'sistema' });
+  }
+}
+
+/** WhatsApp que chega de alguém que já tinha informado o número no Instagram/Facebook: liga os dois. */
+export function vincularRedeSocial(tenant, contactWa) {
+  if (!/^\d{8,15}$/.test(String(contactWa?.telefone || ''))) return;
+  const marcas = variantesFone(contactWa.telefone).map(() => '?').join(',');
+  const outros = db.prepare(`SELECT * FROM contacts WHERE tenant_id = ? AND id <> ? AND whatsapp_informado IN (${marcas})
+    AND (telefone LIKE 'ig\\_%' ESCAPE '\\' OR telefone LIKE 'fb\\_%' ESCAPE '\\')`).all(tenant.id, contactWa.id, ...variantesFone(contactWa.telefone));
+  for (const o of outros) unirContatos(tenant, contactWa, o);
+}
+
+/** Procura o contato de WhatsApp de um número informado numa rede social. */
+export function contatoDoWhatsapp(tenantId, fone) {
+  for (const v of variantesFone(fone)) {
+    const c = db.prepare('SELECT * FROM contacts WHERE tenant_id = ? AND telefone = ?').get(tenantId, v);
+    if (c) return c;
+  }
+  return null;
 }
 
 // ---------- Limite simples por IP (protege contra robôs) ----------
