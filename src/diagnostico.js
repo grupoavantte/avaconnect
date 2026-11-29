@@ -220,7 +220,7 @@ export function dadosRelatorio(diag) {
 
 // Contexto do cliente para a IA (ex.: no contato de follow-up e na conversa sobre consultoria).
 export function contextoClienteIA(contactId) {
-  const d = db.prepare("SELECT * FROM diagnostics WHERE contact_id = ? AND status IN ('aguardando_pagamento','pago') ORDER BY id DESC LIMIT 1").get(contactId);
+  const d = db.prepare("SELECT * FROM diagnostics WHERE contact_id = ? AND status IN ('aguardando_pagamento','pago') AND (origem IS NULL OR origem != 'site') ORDER BY id DESC LIMIT 1").get(contactId);
   if (!d) return '';
   const { prioridades } = dadosRelatorio(d);
   return `Este cliente fez o Diagnóstico Empresarial: nota geral ${d.nota_geral}/100. ` +

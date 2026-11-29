@@ -140,6 +140,7 @@ CREATE TABLE IF NOT EXISTS jobs (
 );
 CREATE INDEX IF NOT EXISTS idx_jobs_due ON jobs(status, executar_em);
 `);
+if (!db.prepare('PRAGMA table_info(diagnostics)').all().some((c) => c.name === 'origem')) db.exec('ALTER TABLE diagnostics ADD COLUMN origem TEXT');
 
 // Tabelas comerciais (catálogo, propostas, cobranças, agenda) — criadas aqui para existirem antes de qualquer módulo.
 db.exec(`

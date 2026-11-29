@@ -1,85 +1,161 @@
-// Diagnóstico empresarial feito dentro do site do Grupo Avantte (nov/2026):
-// dados da empresa → perguntas → resultado grátis na tela e por e-mail → pagamento do relatório completo
-// → relatório na tela e por e-mail, com o agendamento da reunião de consultoria do plano de ação.
+// Diagnóstico prévio feito por IA dentro do site do Grupo Avantte (versão 2, nov/2026).
+// Questionário adaptativo e envolvente → resultado grátis com amostra e impacto estimado → pagamento →
+// relatório completo gerado pela IA na tela e em PDF por e-mail → agendamento da reunião do plano de ação.
 import crypto from 'node:crypto';
 import express from 'express';
 import { db, logActivity } from '../db.js';
-import { AREAS, CONTEXTO, BIBLIOTECA, calcularNotas, nivel, NIVEL_NOME, upsertLeadDiagnostico } from '../diagnostico.js';
-import { criarCobrancaDiagnostico, PAY_MODE } from '../payments.js';
-import { paginaRelatorio } from '../report.js';
+import { upsertLeadDiagnostico } from '../diagnostico.js';
+import { criarCobrancaDiagnostico } from '../payments.js';
 import { sendEmail } from '../email.js';
 import { normalizarTelefone } from '../canais.js';
 import { sugerirHorarios, horariosLivres, agendarReuniao, rotuloHorario } from '../vendas.js';
 import { linksConvite } from '../agenda.js';
+import { AREAS, PERGUNTAS, visivel, notas as calcNotas, impacto as calcImpacto, nivel, NIVEL_NOME } from './diag/banco.js';
+import { montar, relatorio, gerarParecerIA, paginaRelatorio, pdfRelatorio } from './diag/relatorio.js';
 
-// E-mails do diagnóstico saem com o nome do grupo.
-const comoGrupo = (t) => ({ ...t, email_remetente_nome: 'Grupo Avantte' });
-
-// O diagnóstico do site guarda a origem para o e-mail e o relatório apontarem para o site do grupo.
 if (!db.prepare('PRAGMA table_info(diagnostics)').all().some((c) => c.name === 'origem')) db.exec('ALTER TABLE diagnostics ADD COLUMN origem TEXT');
 
+const GRUPO = () => (process.env.GRUPO_URL || 'https://grupoavantte.com.br').replace(/\/$/, '');
 const avantte = () => db.prepare("SELECT * FROM tenants WHERE nome LIKE 'Avantte%' COLLATE NOCASE ORDER BY id LIMIT 1").get();
 const porToken = (t) => db.prepare("SELECT * FROM diagnostics WHERE token = ? AND origem = 'site'").get(String(t || ''));
+const comoGrupo = (t) => ({ ...t, email_remetente_nome: 'Grupo Avantte' });
 const brl = (v) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-const COR = { critico: '#C0392B', atencao: '#D68910', bom: '#0A8F82' };
+const reais = (n) => 'R$ ' + Math.round(n).toLocaleString('pt-BR');
+const escH = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const COR = { critico: '#C0392B', atencao: '#D68910', bom: '#0A8F82', na: '#8A94A6' };
 const tentativas = new Map();
 const limitar = (ip) => { const a = (tentativas.get(ip) || []).filter((t) => Date.now() - t < 3600e3); a.push(Date.now()); tentativas.set(ip, a); return a.length > 6; };
+const versao2 = (d) => { try { return 'f1' in JSON.parse(d.respostas || '{}'); } catch { return false; } };
 
-/** h = helpers do site: { pagina, esc, faqHtml, foto, BASE, EMPRESA } */
+/** Texto do abatimento na consultoria (30 dias a partir do pagamento). */
+export function textoCredito(diag) {
+  const base = diag.pago_em ? new Date(diag.pago_em.replace(' ', 'T') + 'Z') : new Date();
+  const ate = new Date(base.getTime() + 30 * 864e5).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
+  return `Os ${brl(diag.valor)} deste relatório são abatidos do valor da consultoria se você contratar até ${ate}.`;
+}
+
+const botao = (href, txt, cor = '#12D8C4', txtCor = '#0E1B2E') => `<a href="${href}" style="display:inline-block;background:${cor};color:${txtCor};font-weight:700;padding:12px 20px;border-radius:10px;text-decoration:none">${txt}</a>`;
+const emailHtml = (miolo) => `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.55;color:#1d2433;max-width:600px">
+<div style="background:#0E1B2E;color:#fff;padding:18px 22px;border-radius:12px 12px 0 0;font-weight:700">Grupo Avantte · Diagnóstico empresarial</div>
+<div style="border:1px solid #E6EBF2;border-top:0;padding:22px;border-radius:0 0 12px 12px">${miolo}</div>
+<p style="font-size:12px;color:#8A94A6">AVANTTE ASSESSORIA EMPRESARIAL LTDA · contato@grupoavantte.com.br</p></div>`;
+
+/** E-mail do relatório liberado, com o PDF anexo. */
+export async function emailRelatorioLiberado(tenant, contact, diag) {
+  if (!contact?.email) return;
+  const d = montar(diag);
+  const pdf = await pdfRelatorio(diag, { credito: textoCredito(diag), agendarUrl: `${GRUPO()}/diagnostico/agendar/${diag.token}` });
+  const nomeArq = d.empresa.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'empresa';
+  await sendEmail(comoGrupo(tenant), { to: contact.email, subject: `Relatório completo e plano de ação — ${d.empresa}`,
+    attachments: [{ filename: `diagnostico-${nomeArq}.pdf`, content: pdf.toString('base64') }],
+    html: emailHtml(`<p>Olá, ${escH(contact.nome?.split(' ')[0] || '')}!</p><p>Pagamento confirmado. O relatório completo de <b>${escH(d.empresa)}</b> segue em PDF neste e-mail e também está disponível na tela:</p>
+<p>${botao(`${GRUPO()}/diagnostico/relatorio/${diag.token}`, 'Abrir o relatório completo')}</p>
+<hr style="border:0;border-top:1px solid #E6EBF2;margin:20px 0">
+<p><b>Próximo passo: a reunião do plano de ação.</b><br>Um consultor da Avantte define com você por onde começar e como implantar cada prioridade.</p>
+<p style="background:#EFFCFA;border-radius:10px;padding:10px 14px">${escH(textoCredito(diag))}</p>
+<p>${botao(`${GRUPO()}/diagnostico/agendar/${diag.token}`, 'Agendar minha reunião', '#0E1B2E', '#fff')}</p>`),
+    text: `Relatório: ${GRUPO()}/diagnostico/relatorio/${diag.token}\nAgende a reunião: ${GRUPO()}/diagnostico/agendar/${diag.token}\n${textoCredito(diag)}` });
+}
+
+/** Gera o parecer da IA (uma vez) e envia o relatório por e-mail. Chamado quando o pagamento é confirmado. */
+export async function liberarRelatorioSite(tenant, contact, diag) {
+  if (!diag.relatorio_ia) {
+    try {
+      const ia = await gerarParecerIA(diag);
+      if (ia) db.prepare('UPDATE diagnostics SET relatorio_ia = ? WHERE id = ?').run(JSON.stringify(ia), diag.id);
+    } catch (e) { console.error('[diagnostico-web] parecer da IA falhou, relatório usa a biblioteca', e.message); }
+  }
+  await emailRelatorioLiberado(tenant, contact, db.prepare('SELECT * FROM diagnostics WHERE id = ?').get(diag.id));
+}
+
+/** h = helpers do site: { pagina, esc, faqHtml, BASE, EMPRESA, OK } */
 export function criarDiagnosticoWeb(h) {
   const { esc } = h;
-  const url = (p) => `${h.BASE()}${p}`;
 
-  // ---------------- Página com o questionário ----------------
+  // ---------------- Questionário ----------------
   function paginaQuestionario() {
-    const sel = (c) => `<label>${esc(c.texto)}<select name="${c.id}" required><option value="">Selecione</option>${c.opcoes.map((o, i) => `<option value="${i}">${esc(o)}</option>`).join('')}</select></label>`;
-    const perguntas = AREAS.map((a) => ({ id: a.id, area: a.nome, texto: a.texto, opcoes: a.opcoes }));
+    const P = PERGUNTAS.map((p) => ({ id: p.id, area: p.area, texto: p.texto, se: p.se || null, opcoes: p.opcoes.map((o) => ({ t: o.t, s: o.s ?? null, v: o.v ?? null, c: o.c || null })) }));
+    const A = [{ id: 'empresa', nome: 'Sua empresa' }, ...AREAS.map((a) => ({ id: a.id, nome: a.nome }))];
     const faq = [['O que é avaliado?', `${AREAS.length} áreas da gestão: ${AREAS.map((a) => a.nome.toLowerCase()).join(', ')}.`],
-      ['Quanto custa?', 'O diagnóstico é gratuito: você vê na hora a nota geral, a nota de cada área e o mapa de riscos e oportunidades. O relatório completo com o plano de ação é opcional, e o valor aparece no final, antes de qualquer pagamento.'],
+      ['Quanto custa?', 'O diagnóstico é gratuito: você vê na hora a nota geral, a nota de cada área, o impacto estimado e o parecer completo da área mais crítica. O relatório completo é opcional, e o valor aparece no final, antes de qualquer pagamento.'],
+      ['Quem faz a análise?', 'A inteligência artificial da Avantte, com o método de consultoria do grupo. As estimativas de impacto são calculadas a partir das faixas que você informar, com a conta aberta.'],
       ['Meus dados ficam protegidos?', 'Sim. As respostas são usadas só para montar o seu diagnóstico, conforme a LGPD e a nossa política de privacidade.']];
-    const corpo = `<div class="top"><div class="hero"><div><div class="eyebrow">Diagnóstico empresarial</div><h1>Descubra onde a sua empresa <em>está travando.</em></h1>
-<p class="lead">Responda ${AREAS.length} perguntas sobre a gestão da sua empresa e veja na hora a nota geral, a nota de cada área, os riscos e as maiores oportunidades. Grátis, em cerca de 5 minutos.</p>
+    const corpo = `<div class="top"><div class="hero"><div><div class="eyebrow">Diagnóstico prévio com IA</div><h1>Uma consultoria prévia da sua empresa, <em>em 8 minutos.</em></h1>
+<p class="lead">A IA da Avantte conduz uma entrevista sobre ${AREAS.length} áreas da gestão, calcula quanto as falhas podem estar custando por ano e entrega o parecer da área mais crítica na hora. Grátis.</p>
 <div class="tags">${AREAS.map((a) => `<a style="pointer-events:none">${esc(a.nome)}</a>`).join('')}</div></div>
-<div><form class="form" id="dg" novalidate>
-<div class="dg-passo" data-passo="dados"><h3>Sobre a sua empresa</h3>
+<div><form class="form" id="dg" novalidate><h3>Vamos começar</h3>
 <label>Seu nome<input name="nome" autocomplete="name" required maxlength="120"></label>
 <label>Empresa<input name="empresa" autocomplete="organization" required maxlength="160"></label>
 <label>E-mail<input name="email" type="email" autocomplete="email" required maxlength="160" placeholder="voce@empresa.com.br"></label>
 <label>WhatsApp<input name="whatsapp" type="tel" inputmode="tel" autocomplete="tel" required maxlength="20" placeholder="(11) 99999-9999"></label>
-${CONTEXTO.map(sel).join('')}
 <label class="ok"><input type="checkbox" name="consentimento" value="sim" checked><span>Autorizo o uso das respostas para o diagnóstico e o envio do resultado por e-mail, conforme a <a href="https://avaconnect.com.br/privacidade">política de privacidade</a>.</span></label>
-<input class="hp" name="_hp" tabindex="-1" autocomplete="off" aria-hidden="true">
-<p class="dg-erro" aria-live="polite"></p><button class="btn" type="button" data-ir="1">Começar as perguntas</button></div>
-<div class="dg-passo" data-passo="perguntas" hidden><div class="dg-topo"><button type="button" class="dg-voltar" aria-label="Voltar">←</button><span class="dg-cont"></span></div>
-<div class="dg-barra"><i></i></div><div class="eyebrow dg-area"></div><h3 class="dg-texto"></h3><div class="dg-opcoes"></div></div>
-<div class="dg-passo" data-passo="enviando" hidden><h3>Calculando o seu diagnóstico…</h3><p>Só um instante.</p></div>
-</form></div></div></div>
+<input class="hp" name="_hp" tabindex="-1" autocomplete="off" aria-hidden="true"><p class="dg-erro" aria-live="polite"></p>
+<button class="btn" type="submit">Começar o diagnóstico</button><p style="font-size:12px;color:#46546B;margin:6px 0 0">Cerca de 30 perguntas rápidas, de um toque. Dá para continuar depois de onde parou.</p></form></div></div></div>
+<div id="qz" hidden><div class="qz-in">
+<div class="qz-top"><button type="button" class="qz-voltar" aria-label="Voltar">←</button><div class="qz-areas"></div><div class="qz-imp" title="Estimativa calculada a partir das suas respostas">Impacto encontrado<b>R$ 0</b><span>por ano</span></div></div>
+<div class="qz-barra"><i></i></div>
+<div class="qz-card"><div class="eyebrow qz-area"></div><h2 class="qz-texto"></h2><div class="qz-opcoes"></div><div class="qz-ava" hidden><span class="qz-av">AVA</span><p></p><button type="button" class="btn qz-seguir">Continuar</button></div></div>
+<div class="qz-fim" hidden><div class="eyebrow">Área concluída</div><h2 class="qz-fim-t"></h2><p class="qz-fim-p"></p><button type="button" class="btn qz-prox">Próxima área</button></div>
+<div class="qz-envio" hidden><h2>A IA está analisando as suas respostas…</h2><p>Cruzando as ${AREAS.length} áreas e calculando o impacto. Leva alguns segundos.</p></div>
+</div></div>
 <section class="sec"><h2>Como funciona</h2><div class="grid">
-<div class="card"><div class="num">01</div><h3>Responda</h3><p>Os dados da empresa e ${AREAS.length} perguntas objetivas, uma de cada vez.</p></div>
-<div class="card"><div class="num">02</div><h3>Veja o resultado</h3><p>Nota geral, nota de cada área, riscos e oportunidades na tela e no seu e-mail. Grátis.</p></div>
-<div class="card dark"><div class="num">03</div><h3>Plano de ação</h3><p>Se quiser, libere o relatório completo com as melhorias de cada área, o plano de 90 dias e a reunião de consultoria.</p></div></div></section>
+<div class="card"><div class="num">01</div><h3>Entrevista com a IA</h3><p>Perguntas objetivas sobre ${AREAS.length} áreas. A IA pula o que não se aplica à sua empresa.</p></div>
+<div class="card"><div class="num">02</div><h3>Resultado na hora</h3><p>Nota de cada área, impacto estimado por ano e o parecer completo da área mais crítica. Grátis, na tela e no seu e-mail.</p></div>
+<div class="card dark"><div class="num">03</div><h3>Relatório e plano de ação</h3><p>Se quiser, libere o parecer de todas as áreas, as ações com prazo e responsável, o plano de 90 dias e os indicadores, em PDF.</p></div></div></section>
 <section class="sec" style="max-width:860px"><h2>Perguntas frequentes</h2>${h.faqHtml(faq)}</section>
-<style>.dg-topo{display:flex;align-items:center;gap:12px;font-size:13px;color:#46546B}.dg-voltar{border:1px solid #D5DBE5;background:#fff;border-radius:8px;width:34px;height:30px;cursor:pointer}
-.dg-barra{height:6px;background:#E6EBF2;border-radius:99px;margin:10px 0 14px;overflow:hidden}.dg-barra i{display:block;height:100%;background:#12D8C4;transition:width .25s}
-.dg-opcoes{display:grid;gap:8px;margin-top:10px}.dg-opcoes button{text-align:left;border:1.5px solid #D5DBE5;background:#fff;border-radius:12px;padding:12px 14px;font:inherit;font-size:14.5px;cursor:pointer;color:#0E1B2E}
-.dg-opcoes button:hover,.dg-opcoes button.sel{border-color:#12D8C4;background:#EFFCFA}.dg-erro{color:#B3261E;font-size:13px;min-height:1em;margin:0}.form select{font:inherit;font-size:14.5px;padding:8px 11px;border:1px solid #D5DBE5;border-radius:8px;background:#fff}</style>
-<script>(()=>{const P=${JSON.stringify(perguntas)};const f=document.getElementById('dg');const r={};let i=0;
-const passo=(n)=>f.querySelectorAll('.dg-passo').forEach(e=>e.hidden=e.dataset.passo!==n);
+<style>
+#qz{position:fixed;inset:0;z-index:50;background:#0E1B2E;color:#fff;overflow:auto}#qz .qz-in{max-width:760px;margin:0 auto;padding:18px 18px 60px}
+.qz-top{display:flex;gap:12px;align-items:center}.qz-voltar{border:1px solid rgba(255,255,255,.25);background:transparent;color:#fff;border-radius:10px;width:40px;height:36px;font-size:18px;cursor:pointer}
+.qz-areas{flex:1;display:flex;gap:4px}.qz-areas i{flex:1;height:5px;border-radius:9px;background:rgba(255,255,255,.18)}.qz-areas i.ok{background:#12D8C4}.qz-areas i.at{background:#7FEFE2}
+.qz-imp{text-align:right;font-size:11px;color:#C9D2E0;line-height:1.2}.qz-imp b{display:block;font-size:20px;color:#12D8C4;transition:transform .3s}.qz-imp b.pulse{transform:scale(1.18)}.qz-imp span{font-size:10px}
+.qz-barra{height:4px;background:rgba(255,255,255,.12);border-radius:9px;margin:14px 0 26px;overflow:hidden}.qz-barra i{display:block;height:100%;background:#12D8C4;transition:width .3s}
+.qz-card h2,.qz-fim h2,.qz-envio h2{color:#fff;font-size:clamp(22px,3.2vw,30px);margin:6px 0 18px;line-height:1.25}
+.qz-opcoes{display:grid;gap:10px}.qz-opcoes button{text-align:left;background:rgba(255,255,255,.06);border:1.5px solid rgba(255,255,255,.18);color:#fff;border-radius:14px;padding:15px 18px;font:inherit;font-size:16px;cursor:pointer;transition:all .15s}
+.qz-opcoes button:hover{border-color:#12D8C4;background:rgba(18,216,196,.08)}.qz-opcoes button.sel{border-color:#12D8C4;background:rgba(18,216,196,.18)}
+.qz-ava{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap;margin-top:18px;background:rgba(18,216,196,.1);border:1px solid rgba(18,216,196,.35);border-radius:14px;padding:14px 16px;animation:aparece .25s}
+.qz-ava p{flex:1 1 300px;margin:0;font-size:15px;color:#E6FFFB}.qz-av{background:#12D8C4;color:#0E1B2E;font-weight:800;font-size:11px;border-radius:8px;padding:5px 7px}
+.qz-fim{animation:aparece .3s}.qz-fim p{color:#C9D2E0;font-size:16px}@keyframes aparece{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.dg-erro{color:#B3261E;font-size:13px;min-height:1em;margin:0}.qz-ava[hidden],.qz-card[hidden],.qz-fim[hidden],.qz-envio[hidden]{display:none}</style>
+<script>(()=>{const P=${JSON.stringify(P)};const A=${JSON.stringify(A)};
+${visivel.toString()}
+${calcImpacto.toString()}
+const K='avt_diag_v2';let st={dados:null,r:{},i:0};try{st=Object.assign(st,JSON.parse(localStorage.getItem(K)||'{}'))}catch(e){}
+const salvar=()=>{try{localStorage.setItem(K,JSON.stringify(st))}catch(e){}};
+const f=document.getElementById('dg');const qz=document.getElementById('qz');const $=(s)=>qz.querySelector(s);
+const lista=()=>P.filter(p=>visivel(p,st.r,P));
+const GEN={0:'Anotei como ponto crítico. Vou detalhar o porquê no parecer.',1:'Entendi. Aqui tem bastante espaço para melhorar.',2:'Bom. Dá para ir além, e vou mostrar como.',3:'Ótimo, esse é um ponto forte da empresa.'};
+let ultimoImp=0;
+function atualizaImp(){const v=impacto(st.r,P).total;const b=$('.qz-imp b');b.textContent='R$ '+Math.round(v).toLocaleString('pt-BR');if(v>ultimoImp){b.classList.add('pulse');setTimeout(()=>b.classList.remove('pulse'),350)}ultimoImp=v;}
+function areasBarra(areaAtual){const ids=A.map(a=>a.id);const iA=ids.indexOf(areaAtual);$('.qz-areas').innerHTML=A.map((a,k)=>'<i class="'+(k<iA?'ok':k===iA?'at':'')+'" title="'+a.nome+'"></i>').join('');}
+function mostrar(){const L=lista();if(st.i>=L.length)return enviar();const p=L[st.i];const area=A.find(a=>a.id===p.area);
+['.qz-fim','.qz-envio'].forEach(s=>$(s).hidden=true);$('.qz-card').hidden=false;$('.qz-ava').hidden=true;
+areasBarra(p.area);$('.qz-barra i').style.width=(st.i/L.length*100)+'%';$('.qz-area').textContent=area.nome+' · pergunta '+(st.i+1)+' de '+L.length;$('.qz-texto').textContent=p.texto;
+const o=$('.qz-opcoes');o.innerHTML='';p.opcoes.forEach((op,k)=>{const b=document.createElement('button');b.type='button';b.textContent=op.t;if(st.r[p.id]===k)b.className='sel';b.onclick=()=>responder(p,k,b);o.appendChild(b);});
+atualizaImp();qz.scrollTop=0;}
+let tmr;function responder(p,k,b){clearTimeout(tmr);st.r[p.id]=k;salvar();$('.qz-opcoes').querySelectorAll('button').forEach(x=>x.classList.toggle('sel',x===b));atualizaImp();
+const op=p.opcoes[k];const msg=op.c||(p.area!=='empresa'&&op.s!=null&&(st.i%3===1||op.s===0)?GEN[op.s]:null);
+if(msg){$('.qz-ava p').textContent=msg;$('.qz-ava').hidden=false;tmr=setTimeout(avancar,op.c?3200:1800);}else tmr=setTimeout(avancar,320);}
+function avancar(){clearTimeout(tmr);const L=lista();const atual=L[st.i];st.i++;salvar();const prox=L[st.i];
+if(prox&&atual&&prox.area!==atual.area&&atual.area!=='empresa')return fimArea(atual.area,prox.area);mostrar();}
+function fimArea(id,prox){const L=P.filter(p=>p.area===id&&visivel(p,st.r,P));const pts=L.map(p=>p.opcoes[st.r[p.id]]&&p.opcoes[st.r[p.id]].s).filter(s=>s!=null);
+const nota=pts.length?Math.round(pts.reduce((a,b)=>a+b,0)/(pts.length*3)*100):null;const imp=impacto(st.r,P).itens.filter(i=>i.area===id);const crit=pts.filter(s=>s<=1).length;
+$('.qz-card').hidden=true;$('.qz-fim').hidden=false;$('.qz-fim-t').textContent=A.find(a=>a.id===id).nome+(nota!=null?': nota '+nota+' de 100':'');
+$('.qz-fim-p').textContent=(imp.length?'Impacto estimado nesta área: R$ '+Math.round(imp[0].valor).toLocaleString('pt-BR')+' por ano. ':'')+(crit?crit+(crit>1?' pontos que pedem atenção.':' ponto que pede atenção.'):'Nenhum ponto crítico aqui.');
+$('.qz-prox').textContent='Próxima: '+A.find(a=>a.id===prox).nome+' →';$('.qz-prox').onclick=mostrar;areasBarra(prox);}
+$('.qz-seguir').onclick=avancar;
+$('.qz-voltar').onclick=()=>{clearTimeout(tmr);if(st.i>0){st.i--;salvar();mostrar();}else{qz.hidden=true;document.body.style.overflow='';}};
 const erro=(t)=>f.querySelector('.dg-erro').textContent=t||'';
-function mostrar(){const p=P[i];f.querySelector('.dg-cont').textContent='Pergunta '+(i+1)+' de '+P.length;f.querySelector('.dg-barra i').style.width=(i/P.length*100)+'%';
-f.querySelector('.dg-area').textContent=p.area;f.querySelector('.dg-texto').textContent=p.texto;const o=f.querySelector('.dg-opcoes');o.innerHTML='';
-p.opcoes.forEach((t,k)=>{const b=document.createElement('button');b.type='button';b.textContent=t;if(r[p.id]===k)b.className='sel';b.onclick=()=>{r[p.id]=k;if(i<P.length-1){i++;mostrar();}else enviar();};o.appendChild(b);});
-f.scrollIntoView({behavior:'smooth',block:'start'});}
-f.querySelector('[data-ir]').onclick=()=>{const d=new FormData(f);for(const c of ['nome','empresa','email','whatsapp',${CONTEXTO.map((c) => `'${c.id}'`).join(',')}]){if(!String(d.get(c)||'').trim()){erro('Preencha todos os campos para continuar.');return;}}
-if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(d.get('email'))){erro('Confira o e-mail.');return;}if(String(d.get('whatsapp')).replace(/\\D/g,'').length<10){erro('Confira o WhatsApp com DDD.');return;}
-erro('');passo('perguntas');mostrar();try{fbq&&fbq('track','InitiateCheckout',{content_name:'Diagnóstico'})}catch(e){}};
-f.querySelector('.dg-voltar').onclick=()=>{if(i>0){i--;mostrar();}else passo('dados');};
-async function enviar(){passo('enviando');const d=Object.fromEntries(new FormData(f));
-try{const x=await fetch('/diagnostico/enviar',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({dados:d,respostas:r})});const j=await x.json();
-if(!x.ok)throw new Error(j.erro||'Falha');try{fbq&&fbq('track','Lead',{content_name:'Diagnóstico'})}catch(e){}location.href=j.url;}
-catch(e){passo('dados');erro(e.message+'. Tente de novo.');}}})();</script>`;
-    return h.pagina({ rota: '/diagnostico', titulo: 'Diagnóstico empresarial grátis | Grupo Avantte',
-      descricao: `Responda ${AREAS.length} perguntas e veja na hora a nota da sua empresa, a nota de cada área, os riscos e as oportunidades. Grátis.`,
+if(st.dados){['nome','empresa','email','whatsapp'].forEach(c=>{if(st.dados[c])f.elements[c].value=st.dados[c]});if(st.i>0)f.querySelector('button[type=submit]').textContent='Continuar de onde parei';}
+f.onsubmit=(e)=>{e.preventDefault();const d=Object.fromEntries(new FormData(f));
+for(const c of ['nome','empresa','email','whatsapp'])if(!String(d[c]||'').trim()){erro('Preencha todos os campos para começar.');return;}
+if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(d.email)){erro('Confira o e-mail.');return;}if(String(d.whatsapp).replace(/\\D/g,'').length<10){erro('Confira o WhatsApp com DDD.');return;}
+erro('');st.dados=d;salvar();qz.hidden=false;document.body.style.overflow='hidden';mostrar();try{fbq&&fbq('track','InitiateCheckout',{content_name:'Diagnóstico'})}catch(x){}};
+async function enviar(){$('.qz-card').hidden=true;$('.qz-fim').hidden=true;$('.qz-envio').hidden=false;$('.qz-barra i').style.width='100%';
+try{const x=await fetch('/diagnostico/enviar',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({dados:st.dados,respostas:st.r})});const j=await x.json();
+if(!x.ok)throw new Error(j.erro||'Falha');try{fbq&&fbq('track','Lead',{content_name:'Diagnóstico'})}catch(e){}try{localStorage.removeItem(K)}catch(e){}location.href=j.url;}
+catch(e){$('.qz-envio').innerHTML='<h2>Não conseguimos salvar agora.</h2><p>'+e.message+'. Suas respostas estão guardadas.</p><button class="btn" onclick="location.reload()">Tentar de novo</button>';}}})();</script>`;
+    return h.pagina({ rota: '/diagnostico', titulo: 'Diagnóstico empresarial com IA, grátis | Grupo Avantte',
+      descricao: `Uma consultoria prévia feita por IA: ${AREAS.length} áreas da gestão, impacto estimado por ano e o parecer da área mais crítica. Grátis, em cerca de 8 minutos.`,
       corpo, produto: 'Avantte Consultoria' });
   }
 
@@ -95,53 +171,75 @@ catch(e){passo('dados');erro(e.message+'. Tente de novo.');}}})();</script>`;
     const email = String(dados.email || '').trim().toLowerCase();
     const fone = normalizarTelefone(dados.whatsapp);
     if (!nome || !empresa || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !fone) return res.status(400).json({ erro: 'Confira nome, empresa, e-mail e WhatsApp' });
-    const resp = {};
-    for (const c of CONTEXTO) { const v = Number(dados[c.id]); if (!(v >= 0 && v < c.opcoes.length)) return res.status(400).json({ erro: 'Responda os dados da empresa' }); resp[c.id] = v; }
-    for (const a of AREAS) { const v = Number(respostas[a.id]); if (!(v >= 0 && v < a.opcoes.length)) return res.status(400).json({ erro: 'Responda todas as perguntas' }); resp[a.id] = v; }
-    resp._empresa = empresa;
-
+    const r = {};
+    for (const p of PERGUNTAS) {
+      if (!visivel(p, r, PERGUNTAS)) continue;
+      const v = Number(respostas[p.id]);
+      if (!(Number.isInteger(v) && v >= 0 && v < p.opcoes.length)) return res.status(400).json({ erro: 'Responda todas as perguntas' });
+      r[p.id] = v;
+    }
+    r._empresa = empresa;
     db.prepare('INSERT INTO contacts (tenant_id, telefone, nome) VALUES (?, ?, ?) ON CONFLICT(tenant_id, telefone) DO UPDATE SET nome = COALESCE(contacts.nome, excluded.nome)').run(t.id, fone, nome);
     const contact = db.prepare('SELECT * FROM contacts WHERE tenant_id = ? AND telefone = ?').get(t.id, fone);
     db.prepare('UPDATE contacts SET email = ? WHERE id = ?').run(email, contact.id); contact.email = email;
-    const { notas, geral } = calcularNotas(resp);
+    const { porArea, geral } = calcNotas(r);
     const token = crypto.randomBytes(16).toString('hex');
     db.prepare(`INSERT INTO diagnostics (tenant_id, contact_id, status, etapa, respostas, nota_geral, notas, valor, token, origem)
-      VALUES (?, ?, 'aguardando_pagamento', ?, ?, ?, ?, ?, ?, 'site')`).run(t.id, contact.id, CONTEXTO.length + AREAS.length, JSON.stringify(resp), geral, JSON.stringify(notas), t.diagnostico_preco || 297, token);
-    const lead = upsertLeadDiagnostico(t, contact, null, 'proposta', { resumo: `Diagnóstico no site: nota ${geral}/100`, valor: t.diagnostico_preco || 297 });
+      VALUES (?, ?, 'aguardando_pagamento', ?, ?, ?, ?, ?, ?, 'site')`).run(t.id, contact.id, Object.keys(r).length, JSON.stringify(r), geral, JSON.stringify(porArea), t.diagnostico_preco || 297, token);
+    const imp = calcImpacto(r, PERGUNTAS);
+    const lead = upsertLeadDiagnostico(t, contact, null, 'proposta', { resumo: `Diagnóstico no site: nota ${geral}/100${imp.total ? `, impacto estimado ${reais(imp.total)}/ano` : ''}`, valor: t.diagnostico_preco || 297 });
     db.prepare("UPDATE leads SET origem = 'site', empresa = COALESCE(empresa, ?), email = COALESCE(email, ?) WHERE id = ?").run(empresa, email, lead.id);
-    logActivity(t.id, lead.id, `Fez o diagnóstico no site: ${empresa}, nota ${geral}/100. Resultado grátis enviado por e-mail.`, { autor: 'sistema' });
+    logActivity(t.id, lead.id, `Fez o diagnóstico no site: ${empresa}, nota ${geral}/100${imp.total ? `, impacto estimado ${reais(imp.total)} por ano` : ''}. Resultado grátis enviado por e-mail.`, { autor: 'sistema' });
     res.json({ url: `/diagnostico/resultado/${token}` });
-    const d = porToken(token);
-    emailResultado(t, contact, d).catch((e) => console.error('[diagnostico-web] e-mail do resultado', e.message));
+    // Em segundo plano: parecer da IA (vale para a amostra grátis e para o relatório pago) e e-mail do resultado.
+    (async () => {
+      const d = porToken(token);
+      try { const ia = await gerarParecerIA(d); if (ia) db.prepare('UPDATE diagnostics SET relatorio_ia = ? WHERE id = ?').run(JSON.stringify(ia), d.id); }
+      catch (e) { console.error('[diagnostico-web] parecer da IA', e.message); }
+      await emailResultado(t, contact, porToken(token));
+    })().catch((e) => console.error('[diagnostico-web] pós-envio', e.message));
   }
 
   // ---------------- Resultado grátis ----------------
-  function resumo(d) {
-    const notas = JSON.parse(d.notas || '{}');
-    const areas = AREAS.map((a) => ({ ...a, nota: notas[a.id] ?? 0, nivel: nivel(notas[a.id] ?? 0) })).sort((x, y) => x.nota - y.nota);
-    const ops = areas.slice(0, 3);
-    return { areas, ops, melhorias: ops.reduce((n, a) => n + (BIBLIOTECA[a.id]?.melhorias?.length || 0), 0), empresa: JSON.parse(d.respostas || '{}')._empresa || '' };
-  }
-  function paginaResultado(d) {
-    const { areas, ops, melhorias, empresa } = resumo(d);
-    const nv = nivel(d.nota_geral);
-    const grupo = (n, titulo, sub) => { const l = areas.filter((a) => a.nivel === n); return l.length ? `<div class="card"><h3 style="color:${COR[n]}">${titulo}</h3><p style="font-size:13px;color:#46546B;margin-bottom:6px">${sub}</p>${l.map((a) => `<p style="margin:4px 0"><b>${a.nota}</b> · ${esc(a.nome)}</p>`).join('')}</div>` : ''; };
-    const pago = d.status === 'pago';
-    const corpo = `<div class="top"><div class="hero" style="padding-bottom:40px"><div><div class="eyebrow">Diagnóstico de ${esc(empresa)}</div><h1>Nota geral: <em>${d.nota_geral} de 100</em></h1>
-<p class="lead">Situação ${NIVEL_NOME[nv].toLowerCase()}. ${areas.filter((a) => a.nivel === 'critico').length} área(s) em nível crítico e ${areas.filter((a) => a.nivel === 'atencao').length} em atenção. Este resultado também foi enviado para o seu e-mail.</p></div>
-<div class="card" style="text-align:center"><div style="width:170px;height:170px;margin:6px auto;border-radius:50%;background:conic-gradient(${COR[nv]} ${d.nota_geral * 3.6}deg,#E6EBF2 0);display:grid;place-items:center"><div style="width:130px;height:130px;border-radius:50%;background:#fff;display:grid;place-items:center"><div><b style="font-size:40px;color:#0E1B2E">${d.nota_geral}</b><div style="font-size:12px;color:#46546B">de 100</div></div></div></div><b style="color:${COR[nv]}">${NIVEL_NOME[nv]}</b></div></div></div>
-<section class="sec"><h2>Nota por área</h2><div class="card">${areas.map((a) => `<div style="display:grid;grid-template-columns:minmax(150px,260px) 1fr 40px;gap:12px;align-items:center;margin:8px 0"><span style="font-size:14px">${esc(a.nome)}</span><span style="height:10px;background:#E6EBF2;border-radius:99px;overflow:hidden"><i style="display:block;height:100%;width:${Math.max(a.nota, 3)}%;background:${COR[a.nivel]}"></i></span><b style="font-size:14px;text-align:right">${a.nota}</b></div>`).join('')}
+  function paginaResultado(diag) {
+    const d = relatorio(diag);
+    const nv = nivel(d.geral);
+    const ord = [...d.areas].sort((a, b) => (a.nota ?? 999) - (b.nota ?? 999));
+    // Amostra: a área mais fraca entre as que têm impacto estimado (mais convincente); senão, a mais fraca de todas.
+    const amostra = ord.find((a) => a.impacto.length && a.nota != null && a.nota < 50) || ord[0];
+    const pago = diag.status === 'pago';
+    const corpo = `<div class="top"><div class="hero" style="padding-bottom:40px"><div><div class="eyebrow">Diagnóstico de ${esc(d.empresa)}</div><h1>Nota geral: <em>${d.geral} de 100</em></h1>
+<p class="lead">${d.impacto.total ? `Estimamos <b style="color:#12D8C4">${reais(d.impacto.total)} por ano</b> em ${d.impacto.itens.length} ${d.impacto.itens.length > 1 ? 'pontos' : 'ponto'} que a empresa pode recuperar. ` : ''}${d.areas.filter((a) => a.nivel === 'critico').length} área(s) em nível crítico. Este resultado também foi enviado para o seu e-mail.</p></div>
+<div class="card" style="text-align:center"><div style="width:170px;height:170px;margin:6px auto;border-radius:50%;background:conic-gradient(${COR[nv]} ${d.geral * 3.6}deg,#E6EBF2 0);display:grid;place-items:center"><div style="width:130px;height:130px;border-radius:50%;background:#fff;display:grid;place-items:center"><div><b style="font-size:40px;color:#0E1B2E">${d.geral}</b><div style="font-size:12px;color:#46546B">de 100</div></div></div></div><b style="color:${COR[nv]}">${NIVEL_NOME[nv]}</b></div></div></div>
+${d.impacto.itens.length ? `<section class="sec"><h2>Onde a empresa pode estar perdendo resultado</h2><div class="grid">${d.impacto.itens.map((i) => `<div class="card"><div style="font-family:Sora,Inter,sans-serif;font-weight:800;font-size:26px;color:#0A8F82">${reais(i.valor)}<span style="font-size:13px;color:#46546B;font-weight:500"> por ano</span></div><h3>${esc(i.titulo)}</h3><p style="font-size:13px;color:#46546B">${esc(i.conta)}</p></div>`).join('')}</div><p style="font-size:12px;color:#46546B;margin-top:8px">Estimativas conservadoras com base nas faixas que você informou. Não são promessa de resultado.</p></section>` : ''}
+<section class="sec"><h2>Nota por área</h2><div class="card">${ord.map((a) => `<div style="display:grid;grid-template-columns:minmax(150px,260px) 1fr 40px;gap:12px;align-items:center;margin:8px 0"><span style="font-size:14px">${esc(a.nome)}</span><span style="height:10px;background:#E6EBF2;border-radius:99px;overflow:hidden"><i style="display:block;height:100%;width:${Math.max(a.nota ?? 0, 3)}%;background:${COR[a.nivel]}"></i></span><b style="font-size:14px;text-align:right">${a.nota ?? '—'}</b></div>`).join('')}
 <p style="font-size:12px;color:#46546B;margin-top:10px">Crítico: abaixo de 40 · Atenção: de 40 a 69 · Bom: 70 ou mais</p></div></section>
-<section class="sec"><div class="grid">${grupo('critico', 'Riscos', 'Onde a empresa já pode estar perdendo resultado')}${grupo('atencao', 'Pontos de atenção', 'Funcionam, mas sem rotina ou controle')}${grupo('bom', 'Pontos fortes', 'Bases para crescer')}</div></section>
-<section class="sec"><h2>Maiores oportunidades</h2><div class="grid">${ops.map((a) => `<div class="card"><h3>${esc(a.nome)}</h3><p>${100 - a.nota} pontos para ganhar</p><p style="color:#8A94A6;font-size:13px">🔒 Causas, melhorias e ordem de execução no relatório completo</p></div>`).join('')}</div></section>
+${amostra && !pago ? `<section class="sec"><div class="eyebrow">Amostra do relatório · parecer da área mais crítica</div><h2>${esc(amostra.nome)}: nota ${amostra.nota}</h2><div class="card">
+<ul style="font-size:13.5px;color:#46546B;padding-left:18px">${amostra.respostas.map((x) => `<li>${esc(x.pergunta)} <b>${esc(x.resposta)}</b></li>`).join('')}</ul>
+<p>${esc(amostra.leitura)}</p>${amostra.impacto.map((i) => `<p style="background:#EFFCFA;border-radius:10px;padding:8px 12px"><b>${reais(i.valor)} por ano</b> · ${esc(i.titulo)}</p>`).join('')}
+<b>Ações recomendadas</b>${amostra.acoes.map((x, k) => `<div style="border-top:1px solid #EEF1F5;padding:10px 0;${k === 2 ? 'filter:blur(5px);user-select:none' : ''}"><b>${k + 1}. ${esc(x.acao)}</b><div style="font-size:13px;color:#46546B">Prazo: ${esc(x.prazo)} · Responsável: ${esc(x.responsavel)} · Como medir: ${esc(x.indicador)}</div></div>`).join('')}</div></section>` : ''}
 <section class="sec" id="relatorio"><div class="split" style="align-items:center"><div style="flex:1 1 420px"><div class="eyebrow">Relatório completo e plano de ação</div>
-<h2>${pago ? 'Seu relatório completo está liberado.' : `Encontramos ${melhorias} melhorias nas suas áreas prioritárias.`}</h2>
-<div class="inclui" style="grid-template-columns:1fr">${['A situação e a causa de cada risco, área por área', 'As melhorias recomendadas para cada uma das ' + AREAS.length + ' áreas', 'Plano de ação de 90 dias, com a ordem certa de execução', 'Análise personalizada para o seu segmento e porte', 'Reunião de consultoria para montar a implantação do plano'].map((i) => `<div>${h.OK}<span>${esc(i)}</span></div>`).join('')}</div></div>
+<h2>${pago ? 'Seu relatório completo está liberado.' : 'Libere o parecer das outras áreas e o plano de ação.'}</h2>
+<div class="inclui" style="grid-template-columns:1fr">${[`Parecer da IA para cada uma das ${d.areas.filter((a) => a.nivel !== 'na').length} áreas, com base nas suas respostas`, '3 ações por área, com prazo, responsável e como medir', 'Plano de ação de 90 dias, semana a semana, na ordem certa', 'Indicadores para acompanhar a evolução', 'Relatório na tela e em PDF no seu e-mail', 'Reunião com um consultor para montar a implantação'].map((i) => `<div>${h.OK}<span>${esc(i)}</span></div>`).join('')}</div></div>
 <div style="flex:1 1 320px"><div class="card" style="text-align:center">${pago
-    ? `<a class="btn" href="/diagnostico/relatorio/${d.token}">Ver o relatório completo</a><p style="margin-top:12px"><a href="/diagnostico/agendar/${d.token}">Agendar a reunião de consultoria →</a></p>`
-    : `<p style="color:#46546B;margin-bottom:4px">Relatório completo + plano de ação</p><div style="font-family:Sora,Inter,sans-serif;font-weight:800;font-size:40px;color:#0E1B2E">${brl(d.valor)}</div><p style="font-size:13px;color:#46546B">Pix, boleto ou cartão. Liberado na hora após a confirmação.</p>
-<form method="post" action="/diagnostico/pagar/${d.token}"><button class="btn" style="width:100%;margin-top:8px">Liberar meu relatório</button></form>`}</div></div></div></section>`;
-    return h.pagina({ rota: `/diagnostico/resultado/${d.token}`, titulo: `Diagnóstico de ${empresa || 'sua empresa'} | Grupo Avantte`, descricao: 'Resultado do diagnóstico empresarial.', corpo, noindex: true });
+    ? `<a class="btn" href="/diagnostico/relatorio/${diag.token}">Ver o relatório completo</a><p style="margin-top:12px"><a href="/diagnostico/agendar/${diag.token}">Agendar a reunião do plano de ação →</a></p>`
+    : `<p style="color:#46546B;margin-bottom:4px">Relatório completo + plano de ação</p><div style="font-family:Sora,Inter,sans-serif;font-weight:800;font-size:40px;color:#0E1B2E">${brl(diag.valor)}</div>
+<p style="font-size:13px;color:#0A8F82;font-weight:600;margin:4px 0">Valor 100% abatido se você contratar a consultoria em até 30 dias.</p><p style="font-size:13px;color:#46546B">Pix, boleto ou cartão. Liberado assim que o pagamento for confirmado.</p>
+<form method="post" action="/diagnostico/pagar/${diag.token}"><button class="btn" style="width:100%;margin-top:8px">Liberar meu relatório completo</button></form>`}</div></div></div></section>`;
+    return h.pagina({ rota: `/diagnostico/resultado/${diag.token}`, titulo: `Diagnóstico de ${d.empresa} | Grupo Avantte`, descricao: 'Resultado do diagnóstico empresarial.', corpo, noindex: true });
+  }
+
+  async function emailResultado(t, contact, diag) {
+    if (!contact.email) return;
+    const d = montar(diag);
+    const ord = [...d.areas].sort((a, b) => (a.nota ?? 999) - (b.nota ?? 999));
+    await sendEmail(comoGrupo(t), { to: contact.email, subject: `Diagnóstico de ${d.empresa}: nota ${d.geral}/100${d.impacto.total ? ` e ${reais(d.impacto.total)} por ano a recuperar` : ''}`,
+      html: emailHtml(`<p>Olá, ${escH(contact.nome?.split(' ')[0] || '')}!</p><p>A nota geral de <b>${escH(d.empresa)}</b> é <b>${d.geral}/100</b> (${NIVEL_NOME[nivel(d.geral)]}).</p>
+${d.impacto.total ? `<p style="background:#0E1B2E;color:#fff;border-radius:10px;padding:12px 16px">Impacto estimado: <b style="color:#12D8C4">${reais(d.impacto.total)} por ano</b><br><span style="font-size:13px;color:#C9D2E0">${d.impacto.itens.map((i) => escH(i.titulo)).join(' · ')}</span></p>` : ''}
+<table style="width:100%;border-collapse:collapse;font-size:14px">${ord.map((a) => `<tr><td style="padding:5px 0;border-bottom:1px solid #EEF1F5">${escH(a.nome)}</td><td style="text-align:right;font-weight:700;color:${COR[a.nivel]};border-bottom:1px solid #EEF1F5">${a.nota ?? '—'}</td></tr>`).join('')}</table>
+<p style="margin-top:16px">No relatório completo você recebe o parecer de cada área, as ações com prazo e responsável, o plano de 90 dias e os indicadores, em PDF.</p>
+<p>${botao(`${GRUPO()}/diagnostico/resultado/${diag.token}`, 'Ver meu resultado')}</p>`),
+      text: `Nota geral de ${d.empresa}: ${d.geral}/100. Veja: ${GRUPO()}/diagnostico/resultado/${diag.token}` });
   }
 
   // ---------------- Pagamento ----------------
@@ -162,16 +260,16 @@ catch(e){passo('dados');erro(e.message+'. Tente de novo.');}}})();</script>`;
     }
   }
 
-  // ---------------- Agendamento da reunião de consultoria ----------------
+  // ---------------- Agendamento ----------------
   function paginaAgendar(d, msg = '') {
     const t = db.prepare('SELECT * FROM tenants WHERE id = ?').get(d.tenant_id);
     const marcada = db.prepare("SELECT * FROM appointments WHERE contact_id = ? AND status = 'agendada' AND inicio >= datetime('now','-3 hours') ORDER BY inicio LIMIT 1").get(d.contact_id);
     const horas = marcada ? [] : sugerirHorarios(t, 10);
     const conteudo = marcada
       ? (() => { const l = linksConvite(t, marcada); return `<h1>Reunião marcada para <em>${esc(rotuloHorario(marcada.inicio))}</em>.</h1><p class="lead">Horário de Brasília. Você vai receber um lembrete antes.${t.reuniao_local ? ` Local/link: ${esc(t.reuniao_local)}.` : ''}</p><div class="ctas"><a class="btn" href="${esc(l.google)}" target="_blank" rel="noopener">Salvar no Google Agenda</a><a class="btn-line" href="${esc(l.ics)}">Salvar no iPhone/Outlook</a></div>`; })()
-      : `<h1>Agende a reunião do <em>seu plano de ação.</em></h1><p class="lead">Escolha um horário (Brasília). Na reunião, um consultor da Avantte monta com você a implantação das prioridades do diagnóstico.</p>
-${msg ? `<p style="color:#B3261E">${esc(msg)}</p>` : ''}${horas.length ? `<form method="post" class="grid" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr));margin-top:16px">${horas.map((x) => `<button class="btn-line" name="horario" value="${esc(x)}" style="justify-content:center">${esc(rotuloHorario(x))}</button>`).join('')}</form>` : `<p>Sem horários livres nos próximos dias. Responda o e-mail do relatório que combinamos um horário.</p>`}`;
-    return h.pagina({ rota: `/diagnostico/agendar/${d.token}`, titulo: 'Agendar reunião de consultoria | Grupo Avantte', descricao: '', noindex: true,
+      : `<h1>Agende a reunião do <em>seu plano de ação.</em></h1><p class="lead">Escolha um horário (Brasília). Um consultor da Avantte define com você por onde começar e como implantar cada prioridade. ${esc(textoCredito(d))}</p>
+${msg ? `<p style="color:#FF8A80">${esc(msg)}</p>` : ''}${horas.length ? `<form method="post" class="grid" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr));margin-top:16px">${horas.map((x) => `<button class="btn-line" name="horario" value="${esc(x)}" style="justify-content:center">${esc(rotuloHorario(x))}</button>`).join('')}</form>` : '<p>Sem horários livres nos próximos dias. Responda o e-mail do relatório que combinamos um horário.</p>'}`;
+    return h.pagina({ rota: `/diagnostico/agendar/${d.token}`, titulo: 'Agendar reunião do plano de ação | Grupo Avantte', descricao: '', noindex: true,
       corpo: `<div class="top"><div class="hero"><div>${conteudo}<p style="margin-top:18px"><a href="/diagnostico/relatorio/${d.token}" style="color:#12D8C4">← Voltar ao relatório</a></p></div></div></div>` });
   }
   async function agendar(req, res) {
@@ -181,67 +279,39 @@ ${msg ? `<p style="color:#B3261E">${esc(msg)}</p>` : ''}${horas.length ? `<form 
     const contact = db.prepare('SELECT * FROM contacts WHERE id = ?').get(d.contact_id);
     const ini = String(req.body?.horario || '').slice(0, 16);
     if (!horariosLivres(t, 2000, 60).includes(ini)) return res.type('html').send(paginaAgendar(d, 'Esse horário acabou de ser ocupado. Escolha outro.'));
-    await agendarReuniao({ tenant: t, contact, conv: null }, { data_hora: ini, assunto: 'Consultoria do plano de ação (diagnóstico)' });
+    await agendarReuniao({ tenant: t, contact, conv: null }, { data_hora: ini, assunto: 'Reunião do plano de ação (diagnóstico)' });
     const a = db.prepare("SELECT * FROM appointments WHERE contact_id = ? AND status = 'agendada' AND inicio = ?").get(contact.id, ini);
     if (a && contact.email) {
       const l = linksConvite(t, a);
-      sendEmail(comoGrupo(t), { to: contact.email, subject: `Reunião confirmada: ${rotuloHorario(ini)}`, html: emailHtml(`<p>Olá, ${esc(contact.nome?.split(' ')[0] || '')}!</p><p>Sua reunião de consultoria do plano de ação está marcada para <b>${esc(rotuloHorario(ini))}</b> (horário de Brasília).${t.reuniao_local ? ` Local/link: ${esc(t.reuniao_local)}.` : ''}</p><p>${botao(l.google, 'Salvar no Google Agenda')} &nbsp; <a href="${l.ics}">Salvar no iPhone/Outlook</a></p>`), text: `Reunião marcada para ${rotuloHorario(ini)}.` }).catch(() => {});
+      sendEmail(comoGrupo(t), { to: contact.email, subject: `Reunião confirmada: ${rotuloHorario(ini)}`, html: emailHtml(`<p>Olá, ${escH(contact.nome?.split(' ')[0] || '')}!</p><p>A reunião do seu plano de ação está marcada para <b>${escH(rotuloHorario(ini))}</b> (horário de Brasília).${t.reuniao_local ? ` Local/link: ${escH(t.reuniao_local)}.` : ''}</p><p>${botao(l.google, 'Salvar no Google Agenda')} &nbsp; <a href="${l.ics}">Salvar no iPhone/Outlook</a></p>`), text: `Reunião marcada para ${rotuloHorario(ini)}.` }).catch(() => {});
     }
     res.redirect(303, `/diagnostico/agendar/${d.token}`);
-  }
-
-  // ---------------- E-mails ----------------
-  const botao = (href, txt) => `<a href="${href}" style="display:inline-block;background:#12D8C4;color:#0E1B2E;font-weight:700;padding:12px 20px;border-radius:10px;text-decoration:none">${txt}</a>`;
-  const emailHtml = (miolo) => `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.55;color:#1d2433;max-width:600px">
-<div style="background:#0E1B2E;color:#fff;padding:18px 22px;border-radius:12px 12px 0 0;font-weight:700">Grupo Avantte · Diagnóstico empresarial</div>
-<div style="border:1px solid #E6EBF2;border-top:0;padding:22px;border-radius:0 0 12px 12px">${miolo}</div>
-<p style="font-size:12px;color:#8A94A6">${esc(h.EMPRESA.legal)} · ${esc(h.EMPRESA.email)}</p></div>`;
-  async function emailResultado(t, contact, d) {
-    if (!contact.email) return;
-    const { areas, ops, empresa } = resumo(d);
-    await sendEmail(comoGrupo(t), { to: contact.email, subject: `Diagnóstico de ${empresa}: nota ${d.nota_geral}/100`,
-      html: emailHtml(`<p>Olá, ${esc(contact.nome?.split(' ')[0] || '')}!</p><p>A nota geral de <b>${esc(empresa)}</b> é <b>${d.nota_geral}/100</b> (${NIVEL_NOME[nivel(d.nota_geral)]}).</p>
-<table style="width:100%;border-collapse:collapse;font-size:14px">${areas.map((a) => `<tr><td style="padding:5px 0;border-bottom:1px solid #EEF1F5">${esc(a.nome)}</td><td style="text-align:right;font-weight:700;color:${COR[a.nivel]};border-bottom:1px solid #EEF1F5">${a.nota}</td></tr>`).join('')}</table>
-<p style="margin-top:16px"><b>Maiores oportunidades:</b> ${ops.map((a) => esc(a.nome)).join(', ')}.</p>
-<p>O relatório completo traz a causa de cada risco, as melhorias de cada área, o plano de ação de 90 dias e a reunião de consultoria.</p><p>${botao(url(`/diagnostico/resultado/${d.token}`), 'Ver meu resultado e o relatório completo')}</p>`),
-      text: `Nota geral de ${empresa}: ${d.nota_geral}/100. Veja: ${url(`/diagnostico/resultado/${d.token}`)}` });
   }
 
   // ---------------- Rotas ----------------
   return function rotas(r) {
     r.get('/diagnostico', (_req, res) => res.type('html').set('cache-control', 'public, max-age=600').send(paginaQuestionario()));
     r.post('/diagnostico/enviar', express.json({ limit: '20kb' }), (req, res) => receber(req, res).catch((e) => { console.error('[diagnostico-web]', e); res.status(500).json({ erro: 'Não conseguimos salvar agora' }); }));
-    r.get('/diagnostico/resultado/:token', (req, res) => { const d = porToken(req.params.token); if (!d) return res.status(404).send('Diagnóstico não encontrado.'); res.type('html').set('cache-control', 'no-store').send(paginaResultado(d)); });
+    r.get('/diagnostico/resultado/:token', (req, res) => {
+      const d = porToken(req.params.token);
+      if (!d) return res.status(404).send('Diagnóstico não encontrado.');
+      if (!versao2(d)) return res.redirect(303, '/diagnostico');
+      res.type('html').set('cache-control', 'no-store').send(paginaResultado(d));
+    });
     r.post('/diagnostico/pagar/:token', pagar);
+    r.get('/diagnostico/relatorio/:token.pdf', async (req, res) => {
+      const d = porToken(req.params.token);
+      if (!d || d.status !== 'pago' || !versao2(d)) return res.status(404).send('Relatório não encontrado.');
+      const buf = await pdfRelatorio(d, { credito: textoCredito(d), agendarUrl: `${GRUPO()}/diagnostico/agendar/${d.token}` });
+      res.type('application/pdf').set('content-disposition', 'inline; filename="diagnostico-avantte.pdf"').send(buf);
+    });
     r.get('/diagnostico/relatorio/:token', (req, res) => {
       const d = porToken(req.params.token);
-      if (!d) return res.status(404).send('Relatório não encontrado.');
+      if (!d || !versao2(d)) return res.status(404).send('Relatório não encontrado.');
       if (d.status !== 'pago') return res.redirect(303, `/diagnostico/resultado/${d.token}#relatorio`);
-      const t = db.prepare('SELECT * FROM tenants WHERE id = ?').get(d.tenant_id);
-      const c = db.prepare('SELECT * FROM contacts WHERE id = ?').get(d.contact_id);
-      res.set('cache-control', 'no-store').send(paginaRelatorio(d, t, c, { agendar: `/diagnostico/agendar/${d.token}`, empresa: resumo(d).empresa }));
+      res.set('cache-control', 'no-store').type('html').send(paginaRelatorio(d, { esc: escH, agendar: `/diagnostico/agendar/${d.token}`, pdf: `/diagnostico/relatorio/${d.token}.pdf`, credito: textoCredito(d) }));
     });
     r.get('/diagnostico/agendar/:token', (req, res) => { const d = porToken(req.params.token); if (!d || d.status !== 'pago') return res.redirect(303, d ? `/diagnostico/resultado/${d.token}` : '/diagnostico'); res.type('html').set('cache-control', 'no-store').send(paginaAgendar(d)); });
     r.post('/diagnostico/agendar/:token', express.urlencoded({ extended: false }), (req, res) => agendar(req, res).catch((e) => { console.error('[diagnostico-web] agendar', e); res.redirect(303, `/diagnostico/agendar/${req.params.token}`); }));
   };
-}
-
-/** E-mail do relatório liberado (chamado na confirmação do pagamento de diagnósticos feitos no site). */
-export async function emailRelatorioLiberado(tenant, contact, diag) {
-  if (!contact?.email) return;
-  const base = (process.env.GRUPO_URL || 'https://grupoavantte.com.br').replace(/\/$/, '');
-  const empresa = JSON.parse(diag.respostas || '{}')._empresa || 'sua empresa';
-  const b = (href, txt) => `<a href="${href}" style="display:inline-block;background:#12D8C4;color:#0E1B2E;font-weight:700;padding:12px 20px;border-radius:10px;text-decoration:none">${txt}</a>`;
-  const e = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  await sendEmail(comoGrupo(tenant), { to: contact.email, subject: `Relatório completo e plano de ação — ${empresa}`,
-    html: `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.55;color:#1d2433;max-width:600px">
-<div style="background:#0E1B2E;color:#fff;padding:18px 22px;border-radius:12px 12px 0 0;font-weight:700">Grupo Avantte · Diagnóstico empresarial</div>
-<div style="border:1px solid #E6EBF2;border-top:0;padding:22px;border-radius:0 0 12px 12px">
-<p>Olá, ${e(contact.nome?.split(' ')[0] || '')}!</p><p>Pagamento confirmado. O relatório completo de <b>${e(empresa)}</b> está liberado, com a situação de cada área, as melhorias recomendadas e o plano de ação de 90 dias.</p>
-<p>${b(`${base}/diagnostico/relatorio/${diag.token}`, 'Abrir o relatório completo')}</p>
-<hr style="border:0;border-top:1px solid #E6EBF2;margin:20px 0">
-<p><b>Próximo passo: a reunião do plano de ação.</b><br>Um consultor da Avantte monta com você a implantação das prioridades do diagnóstico. Escolha o melhor horário:</p>
-<p>${b(`${base}/diagnostico/agendar/${diag.token}`, 'Agendar minha reunião de consultoria')}</p>
-<p style="font-size:13px;color:#46546B">Para salvar o relatório em PDF, abra o link e use a opção Imprimir do navegador.</p></div></div>`,
-    text: `Relatório liberado: ${base}/diagnostico/relatorio/${diag.token}\nAgende a reunião: ${base}/diagnostico/agendar/${diag.token}` });
 }

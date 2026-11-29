@@ -52,8 +52,8 @@ export const SOLUCOES = [
 
   { slug: 'diagnostico-empresarial', nome: 'Diagnóstico empresarial', t: 'Diagnóstico empresarial com IA | Grupo Avantte',
     h1: 'Diagnóstico empresarial com inteligência artificial',
-    sub: 'Em 5 minutos de conversa com a AVA: a nota da empresa, a nota de cada área e o mapa de riscos e oportunidades, de graça.',
+    sub: 'Uma consultoria prévia feita pela IA, em cerca de 8 minutos: a nota da empresa, a nota de cada área e o impacto estimado por ano, de graça. O relatório completo com plano de ação de 90 dias custa R$ 297, abatidos da consultoria.',
     dores: ['Sensação de que algo está errado, sem saber o quê', 'Consultorias caras antes mesmo de entender o problema', 'Prioridades confusas'],
     passos: [['Conversa com a AVA', 'Perguntas objetivas sobre vendas, financeiro, processos, pessoas e tecnologia.'], ['Nota, riscos e oportunidades', 'Resultado imediato e gratuito, área por área.'], ['Detalhamento opcional', 'O que causa cada risco, as melhorias e o plano de ação de 90 dias.']],
-    p: ['consultoria'], faq: [['Quanto tempo leva?', 'Cerca de 5 minutos para a nota geral.'], ['O relatório é personalizado?', 'Sim, feito a partir das suas respostas.']] },
+    p: ['consultoria'], faq: [['Quanto tempo leva?', 'Cerca de 8 minutos para responder. A nota sai na hora, na tela e por e-mail.'], ['O relatório é personalizado?', 'Sim, feito a partir das suas respostas.']] },
 ];

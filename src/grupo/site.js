@@ -139,7 +139,7 @@ const produtos = (ids) => `<div class="grid">${ids.map((id) => { const p = PRODU
 const faqHtml = (faq) => faq.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('');
 const faqLd = (faq) => ({ '@type': 'FAQPage', mainEntity: faq.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) });
 const crumbLd = (lista) => ({ '@type': 'BreadcrumbList', itemListElement: lista.map(([n, r], i) => ({ '@type': 'ListItem', position: i + 1, name: n, item: `${BASE()}${r}` })) });
-const cta = (t = 'Descubra em 5 minutos onde a sua empresa está perdendo.') => `<div class="cta"><h2>${esc(t)}</h2><a class="btn" href="/diagnostico">Fazer o diagnóstico</a></div>`;
+const cta = (t = 'Descubra em 8 minutos onde a sua empresa está perdendo resultado.') => `<div class="cta"><h2>${esc(t)}</h2><a class="btn" href="/diagnostico">Fazer o diagnóstico</a></div>`;
 
 // ---------- landing ----------
 function landing(fam, item) {
@@ -249,7 +249,7 @@ const ANTES_DEPOIS = [
   ['Equipe e rotina', 'Todo mundo apagando incêndio, e o dono no meio.', 'Papéis definidos, rotina organizada e o dono livre para crescer o negócio.']];
 
 const METODO = [
-  ['Diagnóstico', 'Em cerca de 5 minutos você recebe a nota da empresa, de cada área e o mapa de riscos e oportunidades. Grátis.'],
+  ['Diagnóstico', 'Uma consultoria prévia feita pela IA: em cerca de 8 minutos você vê a nota da empresa, de cada área e quanto está deixando de ganhar por ano. Grátis.'],
   ['Plano', 'Definimos com você o que muda primeiro, as metas e como cada resultado vai ser medido.'],
   ['Implantação', 'Entramos na operação: processos, pessoas e ferramentas, incluindo IA onde ela faz sentido, até a mudança funcionar no dia a dia.'],
   ['Acompanhamento', 'Indicadores acompanhados todo mês e ajustes até o resultado aparecer e se manter.']];

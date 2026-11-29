@@ -4,7 +4,7 @@ import { sendText, sendTemplate } from './whatsapp.js';
 import { criarCobrancaDiagnostico, publicUrl } from './payments.js';
 import { mensagemPrevia, mensagemPagamento, registrarConclusao, upsertLeadDiagnostico, dadosRelatorio } from './diagnostico.js';
 import { analisarDiagnostico } from './ai.js';
-import { emailRelatorioLiberado } from './grupo/diagnostico-web.js';
+import { liberarRelatorioSite } from './grupo/diagnostico-web.js';
 
 const FOLLOWUP_MIN = Number(process.env.FOLLOWUP_DELAY_MIN || 1440); // 24h
 
@@ -48,19 +48,19 @@ export async function confirmarPagamento(diag) {
   const lead = upsertLeadDiagnostico(tenant, contact, conv, 'fechado', { valor: diag.valor });
   logActivity(tenant.id, lead.id, `Pagou o diagnóstico (${Number(diag.valor).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}). Relatório liberado.`, { autor: 'sistema' });
 
+  if (diag.origem === 'site') {
+    // Diagnóstico do site: parecer da IA, relatório na tela e PDF por e-mail; o convite para a reunião vai no e-mail.
+    try { await liberarRelatorioSite(tenant, contact, diag); } catch (e) { console.error('[diagnostico] relatório do site', e.message); }
+    return { ok: true };
+  }
   try {
     const analise = await analisarDiagnostico(tenant, dadosRelatorio(diag));
     if (analise) db.prepare('UPDATE diagnostics SET relatorio_ia = ? WHERE id = ?').run(JSON.stringify(analise), diag.id);
   } catch (e) { console.error('[diagnostico] análise da IA falhou, relatório usa a biblioteca', e.message); }
 
-  if (diag.origem === 'site') {
-    // Diagnóstico feito no site: o relatório e o convite para a reunião vão por e-mail (WhatsApp fora da janela de 24h não chega).
-    try { await emailRelatorioLiberado(tenant, contact, diag); } catch (e) { console.error('[diagnostico] e-mail do relatório', e.message); }
-  } else {
-    await enviar(tenant, contact, conv,
-      `🎉 Pagamento confirmado! Aqui está o relatório completo do seu diagnóstico:\n${publicUrl()}/relatorio/${diag.token}\n\n` +
-      'Nele você vê a situação de cada área, as melhorias recomendadas e o plano de 90 dias. Qualquer dúvida, é só me chamar aqui.');
-  }
+  await enviar(tenant, contact, conv,
+    `🎉 Pagamento confirmado! Aqui está o relatório completo do seu diagnóstico:\n${publicUrl()}/relatorio/${diag.token}\n\n` +
+    'Nele você vê a situação de cada área, as melhorias recomendadas e o plano de 90 dias. Qualquer dúvida, é só me chamar aqui.');
 
   agendarJob('followup_consultoria', { diagnostic_id: diag.id }, FOLLOWUP_MIN);
   logActivity(tenant.id, lead.id, 'Contato sobre a consultoria agendado para o dia seguinte', { tipo: 'tarefa', autor: 'sistema',
