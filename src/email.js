@@ -10,6 +10,7 @@ export async function sendEmail(tenant, { to, subject, html, text, attachments }
   const from = `${(tenant.email_remetente_nome || tenant.nome).replace(/[<>"]/g, '')} <${FROM_EMAIL}>`;
   if (!KEY) {
     console.log(`[email:simulado] ${from} -> ${to}: ${subject}${attachments?.length ? ` (+${attachments.length} anexo)` : ''}`);
+    if (process.env.EMAIL_DUMP_DIR) { try { const fs = await import('node:fs'); fs.writeFileSync(`${process.env.EMAIL_DUMP_DIR}/${Date.now()}-${String(subject).replace(/[^\w]+/g, '_').slice(0, 60)}.html`, html || text || ''); } catch {} }
     return { simulado: true };
   }
   const res = await fetch('https://api.resend.com/emails', {

@@ -138,4 +138,5 @@ details{padding:10px 14px}summary{font-size:14.5px}
 @media (max-width:640px){.foto-band,.foto-band.solta{margin-top:20px}.foto-band .foto{aspect-ratio:16/9}}
 body.qz-on #ava-chat{display:none!important}
 @media (max-width:640px){.links .btn{order:-1;margin-right:4px}.links{scrollbar-width:none}.links::-webkit-scrollbar{display:none}}
+@media (max-width:640px){footer .fold h4{cursor:pointer;display:flex;justify-content:space-between;align-items:center;margin:0;padding:12px 0;border-top:1px solid rgba(255,255,255,.08)}footer .fold h4:after{content:'+';font-size:18px;color:#12D8C4}footer .fold.aberto h4:after{content:'−'}footer .fold a{display:none}footer .fold.aberto a{display:block}footer .fold.aberto{padding-bottom:8px}}
 `;

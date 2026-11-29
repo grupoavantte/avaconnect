@@ -4,6 +4,7 @@
 import crypto from 'node:crypto';
 import express from 'express';
 import { db, logActivity } from '../db.js';
+import { HANDLERS } from '../ganchos.js';
 import { upsertLeadDiagnostico } from '../diagnostico.js';
 import { criarCobrancaDiagnostico } from '../payments.js';
 import { sendEmail } from '../email.js';
@@ -14,6 +15,7 @@ import { AREAS, PERGUNTAS, visivel, notas as calcNotas, impacto as calcImpacto, 
 import { montar, relatorio, gerarParecerIA, paginaRelatorio, pdfRelatorio } from './diag/relatorio.js';
 
 if (!db.prepare('PRAGMA table_info(diagnostics)').all().some((c) => c.name === 'origem')) db.exec('ALTER TABLE diagnostics ADD COLUMN origem TEXT');
+if (!db.prepare('PRAGMA table_info(diagnostics)').all().some((c) => c.name === 'lembretes_off')) db.exec('ALTER TABLE diagnostics ADD COLUMN lembretes_off INTEGER DEFAULT 0');
 
 const GRUPO = () => (process.env.GRUPO_URL || 'https://grupoavantte.com.br').replace(/\/$/, '');
 const avantte = () => db.prepare("SELECT * FROM tenants WHERE nome LIKE 'Avantte%' COLLATE NOCASE ORDER BY id LIMIT 1").get();
@@ -68,6 +70,68 @@ export async function liberarRelatorioSite(tenant, contact, diag) {
   await emailRelatorioLiberado(tenant, contact, db.prepare('SELECT * FROM diagnostics WHERE id = ?').get(diag.id));
 }
 
+
+// ---------------- Lembretes para quem viu o resultado e não liberou o relatório ----------------
+/** Data/hora UTC (formato SQLite) daqui a `horas`, empurrada para o horário comercial de Brasília (9h–19h). */
+function horarioComercial(horas) {
+  const d = new Date(Date.now() + horas * 3600e3);
+  const hBR = (d.getUTCHours() + 21) % 24; // UTC-3
+  if (hBR < 9) d.setUTCHours(d.getUTCHours() + (9 - hBR));
+  else if (hBR >= 19) d.setUTCHours(d.getUTCHours() + (24 - hBR + 9));
+  return d.toISOString().slice(0, 19).replace('T', ' ');
+}
+export function agendarLembreteDiag(diagId, n, horas) {
+  db.prepare("INSERT INTO jobs (tipo, payload, executar_em) VALUES ('diag_site_lembrete', ?, ?)").run(JSON.stringify({ diagnostic_id: diagId, n }), horarioComercial(horas));
+}
+const rodapeSair = (diag) => `<p style="font-size:12px;color:#8A94A6;margin-top:18px">Não quer mais receber lembretes sobre este diagnóstico? <a href="${GRUPO()}/diagnostico/sair/${diag.token}" style="color:#8A94A6">Clique aqui</a>.</p>`;
+
+HANDLERS.diag_site_lembrete = async ({ diagnostic_id, n }) => {
+  const diag = db.prepare("SELECT * FROM diagnostics WHERE id = ? AND origem = 'site'").get(diagnostic_id);
+  if (!diag) return 'diagnóstico não encontrado';
+  if (diag.status === 'pago') return 'já pago';
+  if (diag.lembretes_off) return 'cliente pediu para não receber';
+  const tenant = db.prepare('SELECT * FROM tenants WHERE id = ?').get(diag.tenant_id);
+  const contact = db.prepare('SELECT * FROM contacts WHERE id = ?').get(diag.contact_id);
+  if (!contact?.email) return 'sem e-mail';
+  const d = relatorio(diag);
+  const nome = escH(contact.nome?.split(' ')[0] || '');
+  const urlRes = `${GRUPO()}/diagnostico/resultado/${diag.token}#relatorio`;
+  const valor = brl(diag.valor);
+  const ord = [...d.areas].filter((a) => a.nota != null).sort((a, b) => a.nota - b.nota);
+  const area = ord.find((a) => a.impacto?.length) || ord[0];
+  let subject, miolo;
+  if (n === 1) {
+    const ac = area?.acoes?.[0];
+    subject = `${d.empresa}: o ponto mais urgente é ${area.nome.toLowerCase()}`;
+    miolo = `<p>Olá, ${nome}!</p><p>Você fez o diagnóstico de <b>${escH(d.empresa)}</b>. A área mais crítica foi <b>${escH(area.nome)}</b>, com nota <b>${area.nota}/100</b>.</p>
+${area.leitura ? `<p style="border-left:3px solid #12D8C4;padding-left:12px;color:#46546B">${escH(area.leitura)}</p>` : ''}
+${area.impacto?.length ? `<p>Só nessa área, a estimativa é de <b>${reais(area.impacto.reduce((s, i) => s + i.valor, 0))} por ano</b>.</p>` : ''}
+${ac ? `<p><b>Por onde começar:</b> ${escH(ac.acao)} (prazo: ${escH(ac.prazo)}).</p>` : ''}
+<p>No relatório completo estão o parecer das outras áreas, as ações com responsável e indicador e o plano de 90 dias na ordem certa.</p>
+<p>${botao(urlRes, `Liberar o relatório completo (${valor})`)}</p>`;
+  } else {
+    subject = `O plano de 90 dias de ${d.empresa}`;
+    const blocos = [];
+    for (const b of (d.plano || []).filter((x) => x.foco)) {
+      const nums = String(b.semanas).match(/\d+/g) || [];
+      const ult = blocos[blocos.length - 1];
+      if (ult && ult.foco === b.foco) ult.fim = nums[nums.length - 1]; else blocos.push({ foco: b.foco, ini: nums[0], fim: nums[nums.length - 1], tarefa: b.tarefas?.[0] });
+    }
+    const foco = blocos.slice(0, 3).map((x) => `<li><b>Semanas ${x.ini} a ${x.fim}:</b> ${escH(x.foco)}${x.tarefa ? `, começando por: ${escH(x.tarefa.charAt(0).toLowerCase() + x.tarefa.slice(1))}` : ''}</li>`).join('');
+    miolo = `<p>Olá, ${nome}!</p><p>O diagnóstico de <b>${escH(d.empresa)}</b> deu nota <b>${d.geral}/100</b>${d.impacto.total ? ` e um impacto estimado de <b>${reais(d.impacto.total)} por ano</b>` : ''}.</p>
+<p>O plano de ação começa assim:</p><ul>${foco}</ul>
+<p>O relatório completo detalha cada semana, com ações, responsáveis e indicadores, e chega em PDF no seu e-mail.</p>
+<p style="background:#EFFCFA;border-radius:10px;padding:10px 14px">Os ${valor} são 100% abatidos do valor da consultoria se você contratar em até 30 dias.</p>
+<p>${botao(urlRes, 'Liberar meu relatório completo')}</p>`;
+  }
+  await sendEmail(comoGrupo(tenant), { to: contact.email, subject, html: emailHtml(miolo + rodapeSair(diag)),
+    text: `${subject}\nLibere o relatório completo: ${urlRes}\nPara não receber mais: ${GRUPO()}/diagnostico/sair/${diag.token}` });
+  const lead = db.prepare('SELECT id FROM leads WHERE tenant_id = ? AND contact_id = ?').get(tenant.id, contact.id);
+  if (lead) logActivity(tenant.id, lead.id, `Lembrete ${n} do diagnóstico enviado por e-mail (relatório ainda não liberado)`, { autor: 'sistema' });
+  if (n === 1) agendarLembreteDiag(diag.id, 2, 48);
+  return 'enviado';
+};
+
 /** h = helpers do site: { pagina, esc, faqHtml, BASE, EMPRESA, OK } */
 export function criarDiagnosticoWeb(h) {
   const { esc } = h;
@@ -88,7 +152,7 @@ export function criarDiagnosticoWeb(h) {
 <label>Empresa<input name="empresa" autocomplete="organization" required maxlength="160"></label>
 <label>E-mail<input name="email" type="email" autocomplete="email" required maxlength="160" placeholder="voce@empresa.com.br"></label>
 <label>WhatsApp<input name="whatsapp" type="tel" inputmode="tel" autocomplete="tel" required maxlength="20" placeholder="(11) 99999-9999"></label>
-<label class="ok"><input type="checkbox" name="consentimento" value="sim" required><span>Autorizo o uso das respostas para o diagnóstico e o envio do resultado por e-mail, conforme a <a href="https://avaconnect.com.br/privacidade">política de privacidade</a>.</span></label>
+<label class="ok"><input type="checkbox" name="consentimento" value="sim" required><span>Autorizo o uso das respostas para o diagnóstico e o envio do resultado por e-mail, conforme a <a href="/privacidade">política de privacidade</a>.</span></label>
 <input class="hp" name="_hp" tabindex="-1" autocomplete="off" aria-hidden="true"><p class="dg-erro" aria-live="polite"></p>
 <button class="btn" type="submit">Começar o diagnóstico</button><p style="font-size:12px;color:#46546B;margin:6px 0 0">Cerca de 30 perguntas rápidas, de um toque. Dá para continuar depois de onde parou.</p></form></div></div></div>
 <div id="qz" hidden><div class="qz-in">
@@ -191,6 +255,7 @@ catch(e){$('.qz-envio').innerHTML='<h2>Não conseguimos salvar agora.</h2><p>'+e
     db.prepare("UPDATE leads SET origem = 'site', empresa = COALESCE(empresa, ?), email = COALESCE(email, ?) WHERE id = ?").run(empresa, email, lead.id);
     logActivity(t.id, lead.id, `Fez o diagnóstico no site: ${empresa}, nota ${geral}/100${imp.total ? `, impacto estimado ${reais(imp.total)} por ano` : ''}. Resultado grátis enviado por e-mail.`, { autor: 'sistema' });
     res.json({ url: `/diagnostico/resultado/${token}` });
+    agendarLembreteDiag(porToken(token).id, 1, 24);
     // Em segundo plano: parecer da IA (vale para a amostra grátis e para o relatório pago) e e-mail do resultado.
     (async () => {
       const d = porToken(token);
@@ -299,6 +364,12 @@ ${msg ? `<p style="color:#FF8A80">${esc(msg)}</p>` : ''}${horas.length ? `<form 
       res.type('html').set('cache-control', 'no-store').send(paginaResultado(d));
     });
     r.post('/diagnostico/pagar/:token', pagar);
+    r.get('/diagnostico/sair/:token', (req, res) => {
+      const d = porToken(req.params.token);
+      if (d) db.prepare('UPDATE diagnostics SET lembretes_off = 1 WHERE id = ?').run(d.id);
+      res.type('html').send(h.pagina({ rota: '/diagnostico/sair', titulo: 'Lembretes cancelados | Grupo Avantte', descricao: '', noindex: true,
+        corpo: `<div class="top"><div class="hero"><div><h1>Pronto, você não vai mais receber lembretes.</h1><p class="lead">O seu resultado continua disponível quando quiser.</p>${d ? `<a class="btn" href="/diagnostico/resultado/${d.token}">Ver meu resultado</a>` : ''}</div></div></div>` }));
+    });
     r.get('/diagnostico/relatorio/:token.pdf', async (req, res) => {
       const d = porToken(req.params.token);
       if (!d || d.status !== 'pago' || !versao2(d)) return res.status(404).send('Relatório não encontrado.');

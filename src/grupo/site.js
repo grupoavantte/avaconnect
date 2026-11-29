@@ -91,9 +91,9 @@ ${FORM_JS}
 }
 
 function rodape() {
-  const col = (f, n = 99) => `<div><h4>${f.titulo}</h4>${f.itens.slice(0, n).map((i) => `<a href="/${f.id}/${i.slug}">${esc(i.nome)}</a>`).join('')}<a href="/${f.id}"><b>Ver todos</b></a></div>`;
+  const col = (f, n = 99) => `<div class="fold"><h4 role="button" tabindex="0" aria-expanded="false" onclick="var p=this.parentNode;p.classList.toggle('aberto');this.setAttribute('aria-expanded',p.classList.contains('aberto'))">${f.titulo}</h4>${f.itens.slice(0, n).map((i) => `<a href="/${f.id}/${i.slug}">${esc(i.nome)}</a>`).join('')}<a href="/${f.id}"><b>Ver todos</b></a></div>`;
   return `<footer><div class="fcols">
-<div><h4>Grupo Avantte</h4><a href="/consultoria">Avantte Consultoria</a><a href="/ava-connect">AVA Connect</a><a href="/diagnostico">Diagnóstico</a><a href="/sobre">Sobre</a><a href="/contato">Contato</a><a href="${AVA}/privacidade">Privacidade</a></div>
+<div><h4>Grupo Avantte</h4><a href="/consultoria">Avantte Consultoria</a><a href="/ava-connect">AVA Connect</a><a href="/diagnostico">Diagnóstico</a><a href="/sobre">Sobre</a><a href="/contato">Contato</a><a href="/privacidade">Privacidade</a></div>
 ${FAMILIAS.map((f) => col(f, 5)).join('')}</div>
 <div class="legal"><span>${EMPRESA.legal} · CNPJ ${EMPRESA.cnpj}<br>${EMPRESA.rua} · ${EMPRESA.bairro} · ${EMPRESA.cidade}, ${EMPRESA.uf}</span><span><a href="mailto:${EMPRESA.email}" style="color:#C9D2E0">${EMPRESA.email}</a> · <a href="https://www.instagram.com/grupo.avantte/" style="color:#C9D2E0">Instagram</a></span></div></footer>`;
 }
@@ -109,7 +109,7 @@ function formulario({ origem, titulo = 'Fale com um especialista', botao = 'Quer
 <label>Empresa<input name="empresa" autocomplete="organization" maxlength="160"></label>
 ${extra}
 <label>Qual é o seu principal desafio? (opcional)<textarea rows="2" name="mensagem" maxlength="1000">${esc(mensagem)}</textarea></label>
-<label class="ok"><input type="checkbox" name="consentimento" value="sim" required><span>Autorizo o contato pelo WhatsApp e por e-mail, conforme a <a href="${AVA}/privacidade">política de privacidade</a>.</span></label>
+<label class="ok"><input type="checkbox" name="consentimento" value="sim" required><span>Autorizo o contato pelo WhatsApp e por e-mail, conforme a <a href="/privacidade">política de privacidade</a>.</span></label>
 <input class="hp" name="_hp" tabindex="-1" autocomplete="off" aria-hidden="true">
 <input type="hidden" name="origem" value="${esc(origem)}"><input type="hidden" name="_next" value="${BASE()}/obrigado">
 <input type="hidden" name="utm_source"><input type="hidden" name="utm_medium"><input type="hidden" name="utm_campaign"><input type="hidden" name="utm_content"><input type="hidden" name="gclid"><input type="hidden" name="fbclid">
@@ -313,6 +313,35 @@ function sobre() {
   return pagina({ rota: '/sobre', titulo: 'Sobre o Grupo Avantte | Consultoria e tecnologia', descricao: 'O Grupo Avantte reúne a Avantte Consultoria e a AVA Connect, divisão de tecnologia com inteligência artificial própria.', corpo, schema: [crumbLd([['Início', '/'], ['Sobre', '/sobre']])] });
 }
 
+
+function privacidade() {
+  const sec = (t, html) => `<h2 style="font-size:20px;margin:28px 0 8px">${t}</h2>${html}`;
+  const corpo = `<div class="top"><div class="hero" style="padding-bottom:40px"><div><div class="eyebrow">LGPD</div><h1>Política de <em>privacidade.</em></h1>
+<p class="lead">Como o Grupo Avantte trata os dados que você informa neste site. Última atualização: 29 de novembro de 2026.</p></div></div></div>
+<section class="sec"><div class="card" style="max-width:860px;margin:0 auto;padding:28px 32px">
+<p>Esta política vale para o site grupoavantte.com.br, incluindo o diagnóstico empresarial e os formulários de contato. O controlador dos dados é a ${EMPRESA.legal}, CNPJ ${EMPRESA.cnpj}, ${EMPRESA.rua}, ${EMPRESA.bairro}, ${EMPRESA.cidade}/${EMPRESA.uf}, CEP ${EMPRESA.cep}, em linha com a Lei Geral de Proteção de Dados (Lei 13.709/2018).</p>
+${sec('1. Quais dados coletamos', `<ul>
+<li><b>Contato:</b> nome, empresa, e-mail, WhatsApp e, quando você escreve, o principal desafio da empresa.</li>
+<li><b>Diagnóstico:</b> as respostas sobre a gestão da empresa, como segmento, faixa de faturamento, ticket médio, tamanho da equipe e práticas de vendas, crédito, atendimento e processos. São faixas e escolhas, não documentos.</li>
+<li><b>Pagamento do relatório:</b> feito na página do Asaas. Não recebemos nem guardamos dados de cartão; recebemos apenas a confirmação do pagamento.</li>
+<li><b>Navegação:</b> páginas visitadas e cliques registrados pelo Pixel da Meta (veja o item 5).</li></ul>`)}
+${sec('2. Para que usamos', `<ul>
+<li>Calcular o resultado do diagnóstico, gerar o relatório com inteligência artificial e enviá-lo para o seu e-mail.</li>
+<li>Responder o seu contato pelo WhatsApp ou por e-mail, como você autorizou no formulário.</li>
+<li>Enviar até dois lembretes por e-mail sobre o relatório do diagnóstico, com link para cancelar em cada mensagem.</li>
+<li>Agendar a reunião de consultoria, quando você pedir.</li>
+<li>Emitir a cobrança, cumprir obrigações legais e medir o resultado dos nossos anúncios.</li></ul>
+<p>As bases legais são o seu consentimento, a execução do serviço que você pediu, o cumprimento de obrigação legal e o legítimo interesse para medição de anúncios.</p>`)}
+${sec('3. Com quem compartilhamos', `<p>Somente com fornecedores necessários para prestar o serviço: hospedagem (Render), inteligência artificial (Anthropic), envio de e-mail (Resend), pagamentos (Asaas) e WhatsApp e anúncios (Meta). Alguns processam dados fora do Brasil, com as salvaguardas previstas na LGPD. Não vendemos dados.</p>`)}
+${sec('4. Inteligência artificial', `<p>O relatório do diagnóstico é escrito por inteligência artificial a partir das suas respostas. Ele é uma orientação de gestão e não substitui parecer contábil, jurídico ou tributário. As suas respostas não são usadas para treinar modelos de IA de terceiros.</p>`)}
+${sec('5. Cookies e Pixel da Meta', `<p>As páginas do site usam o Pixel da Meta para registrar visitas, início do diagnóstico e envios de formulário, e assim medir os anúncios no Facebook e no Instagram. Você pode limitar esse uso nas configurações de anúncios da sua conta Meta ou bloqueando cookies de terceiros no navegador. O questionário em andamento fica salvo só no seu navegador, para você continuar de onde parou.</p>`)}
+${sec('6. Por quanto tempo guardamos', `<p>Guardamos os dados enquanto houver relacionamento comercial ou interesse no diagnóstico e pelo prazo exigido por obrigações legais e fiscais. Você pode pedir a exclusão a qualquer momento.</p>`)}
+${sec('7. Seus direitos', `<p>Você pode pedir confirmação do tratamento, acesso, correção, portabilidade, exclusão, informação sobre compartilhamento e revogação do consentimento pelo e-mail <a href="mailto:${EMPRESA.email}">${EMPRESA.email}</a>.</p>`)}
+${sec('8. Encarregado de dados', `<p>Contato do encarregado: <a href="mailto:${EMPRESA.email}">${EMPRESA.email}</a>.</p>`)}
+</div></section>`;
+  return pagina({ rota: '/privacidade', titulo: 'Política de privacidade | Grupo Avantte', descricao: 'Como o Grupo Avantte trata os dados informados no site, no diagnóstico empresarial e nos formulários, conforme a LGPD.', corpo, schema: [crumbLd([['Início', '/'], ['Privacidade', '/privacidade']])] });
+}
+
 function contato() {
   const corpo = `<div class="top"><div class="hero"><div><div class="eyebrow">Contato</div><h1>Fale com o <em>Grupo Avantte.</em></h1><p class="lead">Deixe seus dados e a AVA chama você no WhatsApp em instantes. Prefere e-mail? Escreva para ${EMPRESA.email}.</p></div><div>${formulario({ origem: 'contato', titulo: 'Envie sua mensagem', botao: 'Enviar' })}</div></div></div>`;
   return pagina({ rota: '/contato', titulo: 'Contato | Grupo Avantte', descricao: 'Fale com o Grupo Avantte: consultoria empresarial e tecnologia com IA para PMEs.', corpo, schema: [crumbLd([['Início', '/'], ['Contato', '/contato']])] });
@@ -330,7 +359,7 @@ function naoEncontrada() {
 
 // ---------- arquivos para buscadores ----------
 export function rotasIndexaveis() {
-  return ['/', '/consultoria', '/ava-connect', '/diagnostico', '/sobre', '/contato', ...FAMILIAS.flatMap((f) => [`/${f.id}`, ...f.itens.map((i) => `/${f.id}/${i.slug}`)])];
+  return ['/', '/consultoria', '/ava-connect', '/diagnostico', '/sobre', '/contato', '/privacidade', ...FAMILIAS.flatMap((f) => [`/${f.id}`, ...f.itens.map((i) => `/${f.id}/${i.slug}`)])];
 }
 const prioridade = (r) => (r === '/' ? '1.0' : ['/consultoria', '/ava-connect', '/diagnostico'].includes(r) ? '0.9' : r.split('/').length === 2 ? '0.7' : '0.8');
 const sitemap = () => `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${rotasIndexaveis().map((r) =>
@@ -362,6 +391,7 @@ export function rotasGrupo(app) {
   criarDiagnosticoWeb({ pagina, esc, faqHtml, foto, BASE, EMPRESA, OK })(r);
   r.get('/sobre', html(sobre));
   r.get('/contato', html(contato));
+  r.get('/privacidade', html(privacidade));
   r.get('/obrigado', (_req, res) => res.type('html').set('cache-control', 'no-store').send(obrigado()));
   for (const f of FAMILIAS) {
     const svc = f.id === 'solucoes';
