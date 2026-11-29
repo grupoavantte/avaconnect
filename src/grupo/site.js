@@ -11,7 +11,7 @@ import { SETORES } from './setores.js';
 import { DESAFIOS } from './desafios.js';
 import { REGIOES } from './regioes.js';
 import { SOLUCOES } from './solucoes.js';
-import { SERVICOS, FRENTES, iconeServico } from './servicos.js';
+import { PRODUTOS_AVA, FRENTES, REDIRECIONA } from './servicos.js';
 import { tokenFormAvantte, tokenChatAvantte } from '../canais.js';
 import { pixelHead } from '../pixel.js';
 
@@ -27,7 +27,7 @@ const ld = (o) => `<script type="application/ld+json">${JSON.stringify({ '@conte
 
 // Famílias de landing pages: rota, nome do índice e conteúdo.
 export const FAMILIAS = [
-  { id: 'servicos', titulo: 'Serviços', h1: 'Serviços da Avantte', desc: 'Cobrança, análise de crédito e captação de clientes executados pela Avantte, com tecnologia e IA por trás.', itens: SERVICOS },
+  { id: 'produtos', titulo: 'Produtos', h1: 'Produtos AVA', desc: 'AVA Talk, AVA Cred, AVA Manager, AVA Growth e AVA Ponto: a IA do Grupo Avantte atendendo, vendendo, cobrando e organizando a sua empresa.', itens: PRODUTOS_AVA },
   { id: 'setores', titulo: 'Setores', h1: 'Consultoria e IA por setor', desc: 'Como a consultoria e a tecnologia AVA ajudam cada tipo de empresa.', itens: SETORES },
   { id: 'desafios', titulo: 'Desafios', h1: 'Desafios que resolvemos', desc: 'Os problemas mais comuns de quem dirige uma PME e como resolver cada um.', itens: DESAFIOS },
   { id: 'solucoes', titulo: 'Soluções', h1: 'Soluções e comparativos', desc: 'Produtos AVA, consultoria de implantação e comparativos para decidir com clareza.', itens: SOLUCOES },
@@ -35,11 +35,15 @@ export const FAMILIAS = [
 ];
 
 const PRODUTOS = {
-  talk: { nome: 'AVA Talk', cor: '#0A8F82', txt: 'Atende, qualifica, vende pelo AvaShop, agenda e faz o pós-venda', href: `${AVA}/talk`,
+  talk: { nome: 'AVA Talk', cor: '#0A8F82', txt: 'Atende, qualifica, vende pelo AvaShop, agenda e faz o pós-venda', href: '/produtos/ava-talk',
     svg: '<svg width="42" height="42" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="gT" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1F6FFF"/><stop offset="1" stop-color="#12D8C4"/></linearGradient></defs><path d="M22 10h56a14 14 0 0 1 14 14v40a14 14 0 0 1-14 14H46L26 94V78h-4A14 14 0 0 1 8 64V24a14 14 0 0 1 14-14z" fill="url(#gT)"/><path d="M33 64L50 28L67 64" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M42 52h16" stroke="#fff" stroke-width="7" stroke-linecap="round"/></svg>' },
-  manager: { nome: 'AVA Manager', cor: '#1F5FD6', txt: 'ERP com agentes de IA em todos os departamentos', href: `${AVA}/manager`,
+  manager: { nome: 'AVA Manager', cor: '#1F5FD6', txt: 'ERP com agentes de IA em todos os departamentos', href: '/produtos/ava-manager',
     svg: '<svg width="42" height="42" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="gM" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1F6FFF"/><stop offset="1" stop-color="#7FB2FF"/></linearGradient></defs><rect x="10" y="46" width="22" height="44" rx="7" fill="url(#gM)"/><rect x="39" y="10" width="22" height="80" rx="7" fill="url(#gM)"/><rect x="68" y="32" width="22" height="58" rx="7" fill="url(#gM)"/></svg>' },
-  ponto: { nome: 'AVA Ponto', cor: '#6C4DFF', txt: 'Registro de ponto por reconhecimento facial com IA', href: `${AVA}/ponto`,
+  cred: { nome: 'AVA Cred', cor: '#0A7D5C', txt: 'Análise de crédito e cobrança com IA, no software ou com assessoria', href: '/produtos/ava-cred',
+    svg: '<svg width="42" height="42" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="gC" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0E9F7A"/><stop offset="1" stop-color="#12D8C4"/></linearGradient></defs><rect x="8" y="20" width="84" height="60" rx="14" fill="url(#gC)"/><rect x="8" y="34" width="84" height="10" fill="#0B6E57" opacity=".45"/><path d="M30 62l10 9 20-20" stroke="#FFFFFF" stroke-width="9" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="76" cy="66" r="6" fill="#FFFFFF"/></svg>' },
+  growth: { nome: 'AVA Growth', cor: '#D9531E', txt: 'Marketing operado por IA: peças, redes, sites e campanhas medidos até a venda', href: '/produtos/ava-growth',
+    svg: '<svg width="42" height="42" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="gG" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#FF6B3D"/><stop offset="1" stop-color="#FFC24B"/></linearGradient></defs><rect x="8" y="8" width="84" height="84" rx="22" fill="url(#gG)"/><path d="M24 70L42 50L55 61L76 34" stroke="#FFFFFF" stroke-width="9" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M60 32h17v17" stroke="#FFFFFF" stroke-width="9" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>' },
+  ponto: { nome: 'AVA Ponto', cor: '#6C4DFF', txt: 'Registro de ponto por reconhecimento facial com IA', href: '/produtos/ava-ponto',
     svg: '<svg width="42" height="42" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="gP" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6C4DFF"/><stop offset="1" stop-color="#12D8C4"/></linearGradient></defs><circle cx="50" cy="50" r="38" stroke="url(#gP)" stroke-width="10" fill="none"/><circle cx="50" cy="24" r="5" fill="url(#gP)"/><path d="M31 70L50 44L69 70" stroke="url(#gP)" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>' },
   consultoria: { nome: 'Avantte Consultoria', cor: '#0E1B2E', txt: 'Gestão, processos e implantação de tecnologia e IA na operação', href: '/consultoria',
     svg: '<svg width="42" height="42" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="24" fill="#0E1B2E"/><path d="M38 28 L62 50 L38 72" stroke="#FFFFFF" stroke-width="13" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="74" cy="72" r="7" fill="#12D8C4"/></svg>' },
@@ -74,7 +78,7 @@ ${ga ? `<script async src="https://www.googletagmanager.com/gtag/js?id=${ga}"></
 ${noindex ? '' : pixelHead(produto)}
 </head><body>
 <header class="top"><nav class="nav" aria-label="Principal"><a class="logo" href="/">${LOGO}<span>avantte</span></a>
-<div class="links"><a href="/servicos">Serviços</a><a href="/consultoria">Consultoria</a><a href="/ava-connect">AVA Connect</a><a href="/solucoes">Soluções</a><a href="/setores">Setores</a><a href="/sobre">Sobre</a><a class="btn" href="/diagnostico">Fazer diagnóstico</a></div></nav></header>
+<div class="links"><a href="/produtos">Produtos</a><a href="/consultoria">Consultoria</a><a href="/ava-connect">AVA Connect</a><a href="/setores">Setores</a><a href="/sobre">Sobre</a><a class="btn" href="/diagnostico">Fazer diagnóstico</a></div></nav></header>
 ${corpo}
 ${rodape()}
 ${chat ? `<script src="/w/${chat}.js" async></script>` : ''}
@@ -160,7 +164,7 @@ ${cta()}`;
 
 function indice(fam) {
   const corpo = `<div class="top"><div class="hero" style="padding-bottom:56px"><div><div class="eyebrow">Grupo Avantte</div><h1>${esc(fam.h1)}</h1><p class="lead">${esc(fam.desc)}</p></div></div></div>
-<section class="sec"><div class="grid">${fam.itens.map((i) => `<a class="card" href="/${fam.id}/${i.slug}" style="text-decoration:none;color:#0E1B2E">${fam.id === 'servicos' ? iconeServico(i.slug) : ''}<h3>${esc(i.nome)}</h3><p>${esc(i.h1)}</p></a>`).join('')}</div></section>${cta()}`;
+<section class="sec"><div class="grid">${fam.itens.map((i) => `<a class="card" href="/${fam.id}/${i.slug}" style="text-decoration:none;color:#0E1B2E">${fam.id === 'produtos' ? logoProd(i.logo, 48) : ''}<h3>${esc(i.nome)}</h3><p>${esc(i.h1)}</p></a>`).join('')}</div></section>${cta()}`;
   return pagina({ rota: `/${fam.id}`, titulo: `${fam.h1} | Grupo Avantte`, descricao: fam.desc, corpo,
     schema: [crumbLd([['Início', '/'], [fam.titulo, `/${fam.id}`]]), { '@type': 'ItemList', itemListElement: fam.itens.map((i, n) => ({ '@type': 'ListItem', position: n + 1, url: `${BASE()}/${fam.id}/${i.slug}`, name: i.nome })) }] });
 }
@@ -172,50 +176,53 @@ const CALC_JS = `<script>
 var brl=function(v){return v.toLocaleString('pt-BR',{style:'currency',currency:'BRL',maximumFractionDigits:0})};
 var n=function(k){var e=f.querySelector('[name='+k+']');var v=parseFloat(String(e&&e.value||'').replace(/\\./g,'').replace(',','.'));return isFinite(v)&&v>0?v:0};
 function calc(){var r='',m='';
-if(t==='cobranca'){var a=n('atraso'),d=n('devedores');if(a){r='<b>'+brl(a)+'</b> parados'+(d?' com <b>'+d+'</b> clientes':'')+'. Na assessoria, você só paga uma parte do que voltar para o caixa. Se nada voltar, não paga nada.';m='Tenho '+brl(a)+' em atraso'+(d?' com '+d+' clientes':'')+' e quero a assessoria de cobrança.'}}
-if(t==='credito'){var v=n('vendas'),c=n('inadimplencia'),g=n('margem');if(v&&c){var p=c/v*100;r='A inadimplência foi de <b>'+p.toLocaleString('pt-BR',{maximumFractionDigits:1})+'%</b> das vendas a prazo.';if(g){r+=' Com margem de '+g+'%, foi preciso vender <b>'+brl(c/(g/100))+'</b> só para repor esse prejuízo.'}m='Vendo '+brl(v)+' a prazo por ano e tive '+brl(c)+' de inadimplência. Quero a análise de crédito.'}}
-if(t==='rh'){var s=n('saidas'),u=n('custo');if(s&&u){r='A rotatividade custou cerca de <b>'+brl(s*u)+'</b> no último ano.';m=s+' pessoas saíram em até 90 dias no último ano. Quero ajuda com recrutamento e seleção.'}}
-if(t==='captacao'){var b=n('verba'),k=n('clientes');if(b){r=k?'Cada cliente novo custa hoje cerca de <b>'+brl(b/k)+'</b> em anúncios.':'Sem clientes medidos, não dá para saber quanto custa cada um. É o primeiro ponto que resolvemos.';m='Invisto '+brl(b)+' por mês em anúncios'+(k?' e recebo cerca de '+k+' clientes novos':'')+'. Quero a captação de clientes.'}}
+if(t==='cobranca'){var a=n('atraso'),d=n('devedores');if(a){r='<b>'+brl(a)+'</b> parados'+(d?' com <b>'+d+'</b> clientes':'')+'. Na assessoria do AVA Cred, você paga um percentual só sobre o que voltar para o caixa.';m='Tenho '+brl(a)+' em atraso'+(d?' com '+d+' clientes':'')+' e quero o AVA Cred.'}}
+if(t==='talk'){var c=n('contatos'),o=n('fora');if(c&&o){var q=Math.round(c*Math.min(o,100)/100);r='Cerca de <b>'+q.toLocaleString('pt-BR')+'</b> contatos por mês chegam quando não há ninguém para responder. Com o AVA Talk, todos são atendidos na hora.';m='Recebo cerca de '+c+' contatos por mês no WhatsApp, '+o+'% fora do horário. Quero o AVA Talk.'}}
+if(t==='captacao'){var b=n('verba'),k=n('clientes');if(b){r=k?'Cada cliente novo custa hoje cerca de <b>'+brl(b/k)+'</b> em anúncios.':'Sem clientes medidos, não dá para saber quanto custa cada um. É o primeiro ponto que resolvemos.';m='Invisto '+brl(b)+' por mês em anúncios'+(k?' e recebo cerca de '+k+' clientes novos':'')+'. Quero o AVA Growth.'}}
 out.innerHTML=r||'Preencha os campos para ver o resultado.';var ta=document.querySelector('#contato textarea[name=mensagem]');if(ta&&m)ta.value=m}
 f.addEventListener('input',calc);calc()})();
 </script>`;
 
-function servicoPage(item) {
-  const rota = `/servicos/${item.slug}`;
+const logoProd = (id, t = 48) => PRODUTOS[id].svg.replace('width="42" height="42"', `width="${t}" height="${t}" class="sv-ico"`);
+
+function produtoPage(item) {
+  const rota = `/produtos/${item.slug}`;
   const descricao = item.sub.length > 155 ? `${item.sub.slice(0, 152).replace(/\s+\S*$/, '')}…` : item.sub;
-  const outros = SERVICOS.filter((s) => s.slug !== item.slug);
-  const calc = `<div class="calc" data-tipo="${item.calc.tipo}"><h3>${esc(item.calc.titulo)}</h3>${item.calc.campos.map(([k, l]) => `<label>${esc(l)}<input name="${k}" inputmode="decimal" autocomplete="off"></label>`).join('')}<p class="calc-out" aria-live="polite">Preencha os campos para ver o resultado.</p><a class="btn" href="#contato">${esc(item.botao)}</a></div>`;
-  const corpo = `<div class="top"><div class="crumbs"><a href="/">Início</a> › <a href="/servicos">Serviços</a> › ${esc(item.nome)}</div>
-<div class="hero"><div>${iconeServico(item.slug, 64, 'sv-ico sv-ico-hero')}<div class="eyebrow">Serviço Avantte · ${esc(item.nome)}</div><h1>${esc(item.h1)}</h1><p class="lead">${esc(item.sub)}</p>
+  const outros = PRODUTOS_AVA.filter((s) => s.slug !== item.slug);
+  const calc = item.calc ? `<div class="calc" data-tipo="${item.calc.tipo}"><h3>${esc(item.calc.titulo)}</h3>${item.calc.campos.map(([k, l]) => `<label>${esc(l)}<input name="${k}" inputmode="decimal" autocomplete="off"></label>`).join('')}<p class="calc-out" aria-live="polite">Preencha os campos para ver o resultado.</p><a class="btn" href="#contato">${esc(item.botao)}</a></div>` : '';
+  const corpo = `<div class="top"><div class="crumbs"><a href="/">Início</a> › <a href="/produtos">Produtos</a> › ${esc(item.nome)}</div>
+<div class="hero"><div>${logoProd(item.logo, 64)}<div class="eyebrow">Produto AVA · ${esc(item.venda)}</div><h1>${esc(item.h1)}</h1><p class="lead">${esc(item.sub)}</p>
 <div class="selo">${OK}<span>${esc(item.selo)}</span></div>
-<div class="ctas"><a class="btn" href="#contato">${esc(item.botao)}</a><a class="btn-line" href="#calc">Fazer a conta</a></div></div>
-${foto(`servicos-${item.slug}`, `${item.nome}: empresário e consultor da Avantte`, { cls: 'foto foto-hero', eager: true })}</div></div>
+<div class="ctas"><a class="btn" href="#contato">${esc(item.botao)}</a>${calc ? '<a class="btn-line" href="#calc">Fazer a conta</a>' : item.externo ? `<a class="btn-line" href="${item.externo}">Ver planos</a>` : ''}</div></div>
+${foto(item.foto, `${item.nome}: empresário acompanhando a operação`, { cls: 'foto foto-hero', eager: true })}</div></div>
 <section class="sec"><h2>Isso acontece na sua empresa?</h2><div class="grid">${item.dores.map((d) => `<div class="dor">${CHECK}<span>${esc(d)}</span></div>`).join('')}</div></section>
-<section class="sec" id="calc"><div class="split" style="align-items:stretch"><div style="flex:1 1 380px"><div class="eyebrow">Faça a conta</div><h2>${esc(item.calc.titulo)}</h2><p style="color:#46546B;font-size:17px;max-width:520px">Os números ficam só na sua tela e, se você quiser, seguem junto com o seu contato para a nossa equipe já chegar com a proposta certa.</p></div><div style="flex:1 1 380px">${calc}</div></div></section>
-<section class="sec"><h2>Como a Avantte faz</h2>${cards(item.passos)}</section>
+${calc ? `<section class="sec" id="calc"><div class="split" style="align-items:stretch"><div style="flex:1 1 380px"><div class="eyebrow">Faça a conta</div><h2>${esc(item.calc.titulo)}</h2><p style="color:#46546B;font-size:17px;max-width:520px">Os números ficam só na sua tela e, se você quiser, seguem junto com o seu contato para a proposta já chegar certa.</p></div><div style="flex:1 1 380px">${calc}</div></div></section>` : ''}
+<section class="sec"><h2>Como funciona</h2>${cards(item.passos)}</section>
+${item.versoes ? `<section class="sec"><div class="eyebrow">Como contratar</div><h2>Escolha o formato.</h2><div class="grid">${item.versoes.map(([t, d]) => `<div class="card"><h3>${esc(t)}</h3><p>${esc(d)}</p></div>`).join('')}</div></section>` : ''}
 <section class="sec"><h2>O que está incluído</h2><div class="inclui">${item.incluso.map((i) => `<div>${OK}<span>${esc(i)}</span></div>`).join('')}</div></section>
-<section class="sec split" id="contato" style="align-items:center"><div style="flex:1 1 420px"><div class="eyebrow">Próximo passo</div><h2>${esc(item.botao)}.</h2><p style="color:#46546B;font-size:17px">Deixe o contato. Um especialista da Avantte chama você no WhatsApp para entender o caso e apresentar a proposta.</p></div><div style="flex:1 1 420px">${formulario({ origem: `servicos/${item.slug}`, titulo: item.botao, botao: item.botao })}</div></section>
+<section class="sec split" id="contato" style="align-items:center"><div style="flex:1 1 420px"><div class="eyebrow">Próximo passo</div><h2>${esc(item.botao)}.</h2><p style="color:#46546B;font-size:17px">Deixe o contato. A AVA chama você no WhatsApp para entender o caso e apresentar a proposta.</p>${item.externo ? `<p style="font-size:15px"><a href="${item.externo}"><b>Ver planos e contratar pelo site da AVA Connect →</b></a></p>` : ''}</div><div style="flex:1 1 420px">${formulario({ origem: `produtos/${item.slug}`, titulo: item.botao, botao: item.botao })}</div></section>
 <section class="sec" style="max-width:860px"><h2>Perguntas frequentes</h2>${faqHtml(item.faq)}</section>
-<section class="sec"><h2 style="font-size:24px">Outros serviços da Avantte</h2><div class="grid">${outros.map((o) => `<a class="card" href="/servicos/${o.slug}" style="text-decoration:none;color:#0E1B2E">${iconeServico(o.slug)}<h3>${esc(o.nome)}</h3><p>${esc(o.cardTxt)}</p></a>`).join('')}</div></section>
-<div class="cta"><h2>${esc(item.selo)}.</h2><a class="btn" href="#contato">${esc(item.botao)}</a></div>${CALC_JS}`;
-  const schema = [crumbLd([['Início', '/'], ['Serviços', '/servicos'], [item.nome, rota]]), faqLd(item.faq),
+<section class="sec"><h2 style="font-size:24px">Outros produtos AVA</h2><div class="grid">${outros.map((o) => `<a class="card" href="/produtos/${o.slug}" style="text-decoration:none;color:#0E1B2E">${logoProd(o.logo)}<h3>${esc(o.nome)}</h3><p>${esc(o.cardTxt)}</p></a>`).join('')}</div></section>
+<div class="cta"><h2>${esc(item.selo)}.</h2><a class="btn" href="#contato">${esc(item.botao)}</a></div>${calc ? CALC_JS : ''}`;
+  const schema = [crumbLd([['Início', '/'], ['Produtos', '/produtos'], [item.nome, rota]]), faqLd(item.faq),
     { '@type': 'Service', name: item.nome, description: item.sub, provider: { '@id': `${BASE()}/#org` }, areaServed: { '@type': 'Country', name: 'Brasil' }, url: `${BASE()}${rota}` }];
-  return pagina({ rota, titulo: item.t, descricao, corpo, schema, produto: 'Avantte Consultoria' });
+  return pagina({ rota, titulo: item.t, descricao, corpo, schema, produto: item.nome });
 }
 
 // As três frentes (vender, receber, equipe) com os serviços de cada uma.
 const frentesHtml = () => `<div class="frentes">${FRENTES.map((f) => `<div class="frente">${foto(f.foto, `${f.nome}: empresário com consultor da Avantte`, { cls: 'foto foto-card' })}<h3>${esc(f.nome)}</h3><p>${esc(f.txt)}</p>${f.selo ? `<div class="selo selo-claro">${OK}<span>${esc(f.selo)}</span></div>` : ''}<div class="frente-links">${f.itens.map(([n, h]) => `<a href="${h}">${esc(n)} <span aria-hidden="true">→</span></a>`).join('')}</div></div>`).join('')}</div>`;
 
-const ciclo = () => `<div class="ciclo" role="img" aria-label="Atrair, atender e vender, aprovar o prazo e receber"><div><b>Atrair</b><span>Captação de clientes</span></div><i aria-hidden="true">→</i><div><b>Atender e vender</b><span>AVA Talk</span></div><i aria-hidden="true">→</i><div><b>Aprovar o prazo</b><span>Análise de crédito</span></div><i aria-hidden="true">→</i><div><b>Receber</b><span>Assessoria de cobrança</span></div></div><p class="ciclo-base">Na base: AVA Ponto e AVA Manager organizam a equipe e a gestão que fazem tudo isso acontecer.</p>`;
+const ciclo = () => `<div class="ciclo" role="img" aria-label="Atrair, atender e vender, aprovar o prazo e receber"><div><b>Atrair</b><span>AVA Growth</span></div><i aria-hidden="true">→</i><div><b>Atender e vender</b><span>AVA Talk</span></div><i aria-hidden="true">→</i><div><b>Aprovar o prazo</b><span>AVA Cred</span></div><i aria-hidden="true">→</i><div><b>Receber</b><span>AVA Cred</span></div></div><p class="ciclo-base">Na base: AVA Manager e AVA Ponto organizam os números e a equipe que fazem tudo isso acontecer.</p>`;
 
-function indiceServicos() {
-  const fam = FAMILIAS.find((f) => f.id === 'servicos');
-  const corpo = `<div class="top"><div class="hero" style="padding-bottom:56px"><div><div class="eyebrow">Serviços Avantte</div><h1>Mais clientes, menos inadimplência, <em>dinheiro no caixa.</em></h1><p class="lead">A Avantte executa a captação, a análise de crédito e a cobrança da sua empresa, com consultoria e inteligência artificial trabalhando juntas.</p><div class="ctas"><a class="btn" href="#frentes">Ver os serviços</a><a class="btn-line" href="/diagnostico">Fazer o diagnóstico</a></div></div></div></div>
+const LEAD_IA = 'Você usa o software ou a Avantte opera com a IA por você: nos dois casos, quem faz o trabalho é a AVA.';
+function indiceProdutos() {
+  const fam = FAMILIAS.find((f) => f.id === 'produtos');
+  const corpo = `<div class="top"><div class="hero" style="padding-bottom:56px"><div><div class="eyebrow">Produtos AVA</div><h1>Mais clientes, menos inadimplência, <em>dinheiro no caixa.</em></h1><p class="lead">Cinco produtos com a mesma inteligência artificial: atrair, atender, vender, aprovar o crédito, cobrar e organizar a gestão. ${LEAD_IA}</p><div class="ctas"><a class="btn" href="#todos">Ver os produtos</a><a class="btn-line" href="/diagnostico">Fazer o diagnóstico</a></div></div></div></div>
 <section class="sec"><div class="eyebrow">O caminho do dinheiro</div><h2>Do primeiro anúncio ao dinheiro na conta.</h2>${ciclo()}</section>
 <section class="sec" id="frentes"><div class="eyebrow">Três frentes</div><h2>Escolha por onde começar.</h2>${frentesHtml()}</section>
-<section class="sec"><h2>Todos os serviços</h2><div class="grid">${SERVICOS.map((sv) => `<a class="card card-cta" href="/servicos/${sv.slug}" style="text-decoration:none;color:#0E1B2E">${iconeServico(sv.slug)}<h3>${esc(sv.nome)}</h3><p>${esc(sv.cardTxt)}</p><b>${esc(sv.botao)} →</b></a>`).join('')}</div></section>${cta()}`;
-  return pagina({ rota: '/servicos', titulo: `${fam.h1}: cobrança, crédito e captação`, descricao: fam.desc, corpo,
-    schema: [crumbLd([['Início', '/'], ['Serviços', '/servicos']]), { '@type': 'ItemList', itemListElement: SERVICOS.map((i, n) => ({ '@type': 'ListItem', position: n + 1, url: `${BASE()}/servicos/${i.slug}`, name: i.nome })) }] });
+<section class="sec" id="todos"><h2>Todos os produtos</h2><div class="grid">${PRODUTOS_AVA.map((sv) => `<a class="card card-cta" href="/produtos/${sv.slug}" style="text-decoration:none;color:#0E1B2E">${logoProd(sv.logo)}<h3>${esc(sv.nome)}</h3><p>${esc(sv.cardTxt)}</p><b>${esc(sv.botao)} →</b></a>`).join('')}</div></section>${cta()}`;
+  return pagina({ rota: '/produtos', titulo: 'Produtos AVA: atendimento, crédito, cobrança, gestão e marketing com IA | Grupo Avantte', descricao: fam.desc, corpo,
+    schema: [crumbLd([['Início', '/'], ['Produtos', '/produtos']]), { '@type': 'ItemList', itemListElement: PRODUTOS_AVA.map((i, n) => ({ '@type': 'ListItem', position: n + 1, url: `${BASE()}/produtos/${i.slug}`, name: i.nome })) }] });
 }
 
 // ---------- fotos ----------
@@ -238,25 +245,25 @@ const HOME_FAQ = [['Preciso contratar as duas divisões?', 'Não. Você pode con
 function home() {
   const corpo = `<div class="top"><div class="hero"><div><div class="eyebrow">Grupo Avantte · Consultoria e tecnologia</div>
 <h1>Mais clientes, menos inadimplência, <em>dinheiro no caixa.</em></h1>
-<p class="lead">A Avantte executa a captação, a análise de crédito e a cobrança da sua empresa, com consultoria e a AVA, nossa inteligência artificial, trabalhando juntas.</p>
-<div class="ctas"><a class="btn" href="#frentes">Ver os serviços</a><a class="btn-line" href="/diagnostico">Fazer o diagnóstico</a></div><p class="note">Diagnóstico grátis em cerca de 5 minutos: nota, riscos e oportunidades da sua empresa</p></div>
+<p class="lead">A AVA, inteligência artificial do Grupo Avantte, atrai, atende, vende, analisa o crédito e cobra pela sua empresa. ${LEAD_IA}</p>
+<div class="ctas"><a class="btn" href="#frentes">Ver os produtos</a><a class="btn-line" href="/diagnostico">Fazer o diagnóstico</a></div><p class="note">Diagnóstico grátis em cerca de 5 minutos: nota, riscos e oportunidades da sua empresa</p></div>
 <div><div class="chat"><div style="font-weight:700;margin-bottom:12px">AVA · <span style="color:#12D8C4;font-weight:500">online</span></div><div class="bubble">Oi! Sou a AVA, a IA do Grupo Avantte. O que mais toma o tempo da sua empresa hoje?</div>
 <div class="chips"><a href="/desafios/perder-clientes-no-whatsapp">Atender clientes</a><a href="/desafios/vendas-dependem-do-dono">Vender mais</a><a href="/desafios/fluxo-de-caixa-desorganizado">Organizar o caixa</a><a href="/desafios/controle-de-ponto-e-horas-extras">Controlar o ponto</a><a href="/solucoes/consultoria-para-implantar-ia">Usar IA na operação</a></div></div></div></div>
 <div class="strip"><p>Este site é atendido pela AVA, a mesma inteligência artificial que colocamos para trabalhar na sua empresa.</p></div></div>
 ${fotoBand('home-hero', 'Empresária acompanhando o atendimento aos clientes pelo celular', ' solta')}
-<section class="sec" id="frentes"><div class="eyebrow">Serviços Avantte</div><h2>Três frentes para o dinheiro entrar e ficar na empresa.</h2>${frentesHtml()}</section>
+<section class="sec" id="frentes"><div class="eyebrow">Produtos AVA</div><h2>Três frentes para o dinheiro entrar e ficar na empresa.</h2>${frentesHtml()}</section>
 <section class="sec"><div class="eyebrow">O caminho do dinheiro</div><h2>Do primeiro anúncio ao dinheiro na conta.</h2>${ciclo()}</section>
 <section class="sec" id="divisoes"><div class="eyebrow">Um grupo, duas divisões</div><h2>Quem pensa a gestão e quem constrói a tecnologia trabalhando juntos.</h2>
 <div class="split"><a class="big card" href="/consultoria" style="color:#0E1B2E">${foto('home-consultoria', 'Empresário e consultor revisando indicadores em reunião', { cls: 'foto foto-card' })}${PRODUTOS.consultoria.svg}<h3>Avantte Consultoria e Assessoria</h3><p>Organizamos gestão, vendas, finanças e processos, e implantamos tecnologia e IA na operação, com a AVA ou com os sistemas que a empresa já usa.</p><b style="color:#077468">Conhecer a consultoria →</b></a>
-<a class="big dark" href="/ava-connect" style="color:#fff">${foto('home-ava', 'Empresária acompanhando a IA atender clientes no computador', { cls: 'foto foto-card' })}${PRODUTOS.talk.svg}<h3>AVA Connect</h3><p>A divisão de tecnologia do grupo. Desenvolve a AVA, inteligência artificial própria, e os produtos AVA Talk, AVA Manager e AVA Ponto.</p><b style="color:#12D8C4">Conhecer a AVA Connect →</b></a></div></section>
-<section class="sec"><div class="eyebrow">AVA Connect · Produtos</div><h2>Três produtos. Uma IA que conhece a sua empresa inteira.</h2>${produtos(['talk', 'manager', 'ponto'])}</section>
+<a class="big dark" href="/ava-connect" style="color:#fff">${foto('home-ava', 'Empresária acompanhando a IA atender clientes no computador', { cls: 'foto foto-card' })}${PRODUTOS.talk.svg}<h3>AVA Connect</h3><p>A divisão de tecnologia do grupo. Desenvolve a AVA, inteligência artificial própria, e os produtos AVA Talk, AVA Cred, AVA Manager, AVA Growth e AVA Ponto.</p><b style="color:#12D8C4">Conhecer a AVA Connect →</b></a></div></section>
+<section class="sec"><div class="eyebrow">AVA Connect · Produtos</div><h2>Cinco produtos. Uma IA que conhece a sua empresa inteira.</h2>${produtos(['talk', 'cred', 'manager', 'growth', 'ponto'])}</section>
 <section class="sec"><div class="eyebrow">Como começar</div><h2>Do diagnóstico à IA trabalhando na operação.</h2>${cards([['Diagnóstico com IA', 'A AVA avalia 10 áreas da empresa e mostra na hora a nota, os riscos e as oportunidades.'], ['Plano e implantação', 'Nossos consultores transformam o diagnóstico em plano e implantam a tecnologia com você.'], ['IA trabalhando 24h', 'A empresa passa a atender, vender e se organizar sem depender de mais contratações.']])}</section>
 <section class="sec"><div class="eyebrow">Setores</div><h2>Para quem já passou do improviso.</h2><div class="tags">${SETORES.map((s) => `<a href="/setores/${s.slug}">${esc(s.nome)}</a>`).join('')}</div></section>
 <section class="sec"><div class="eyebrow">Desafios</div><h2>O que mais trava as PMEs, e como resolvemos.</h2><div class="grid">${DESAFIOS.slice(0, 6).map((d) => `<a class="card" href="/desafios/${d.slug}" style="text-decoration:none;color:#0E1B2E"><h3>${esc(d.h1)}</h3><p>${esc(d.sub)}</p></a>`).join('')}</div><p><a href="/desafios"><b>Ver todos os desafios →</b></a></p></section>
 <section class="sec split" id="contato" style="align-items:center"><div><div class="eyebrow">Fale com a gente</div><h2>Conte o seu desafio. A AVA chama você no WhatsApp em instantes.</h2><p style="color:#46546B;font-size:17px">Um especialista do Grupo Avantte entra na conversa quando o caso pede.</p></div>${formulario({ origem: 'home' })}</section>
 <section class="sec" style="max-width:860px"><h2>Perguntas frequentes</h2>${faqHtml(HOME_FAQ)}</section>${cta()}`;
-  return pagina({ rota: '/', titulo: 'Grupo Avantte | Captação, crédito, cobrança e IA para PMEs',
-    descricao: 'Captação de clientes, análise de crédito e cobrança executadas pela Avantte, com consultoria e a AVA, nossa inteligência artificial.', corpo, schema: [faqLd(HOME_FAQ)] });
+  return pagina({ rota: '/', titulo: 'Grupo Avantte | IA que atende, vende, cobra e organiza a sua PME',
+    descricao: 'AVA Talk, AVA Cred, AVA Manager, AVA Growth e AVA Ponto: a inteligência artificial do Grupo Avantte trabalhando pela sua empresa, com consultoria quando precisa.', corpo, schema: [faqLd(HOME_FAQ)] });
 }
 
 function consultoria() {
@@ -267,7 +274,7 @@ function consultoria() {
 <div class="ctas"><a class="btn" href="/diagnostico">Começar pelo diagnóstico</a></div></div><div>${formulario({ origem: 'consultoria', titulo: 'Fale com um consultor' })}</div></div></div>
 ${fotoBand('consultoria', 'Consultor explicando um processo para a equipe de uma empresa')}
 <section class="sec"><h2>O que fazemos</h2><div class="grid">${servicos.map(([t, d]) => `<div class="card"><h3>${t}</h3><p>${d}</p></div>`).join('')}</div></section>
-<section class="sec"><h2>Serviços que a Avantte executa</h2><div class="grid">${SERVICOS.map((sv) => `<a class="card" href="/servicos/${sv.slug}" style="text-decoration:none;color:#0E1B2E">${iconeServico(sv.slug)}<h3>${esc(sv.nome)}</h3><p>${esc(sv.cardTxt)}</p></a>`).join('')}</div></section>
+<section class="sec"><h2>Produtos AVA que a consultoria implanta</h2><div class="grid">${PRODUTOS_AVA.map((sv) => `<a class="card" href="/produtos/${sv.slug}" style="text-decoration:none;color:#0E1B2E">${logoProd(sv.logo)}<h3>${esc(sv.nome)}</h3><p>${esc(sv.cardTxt)}</p></a>`).join('')}</div></section>
 <section class="sec"><h2>Como trabalhamos</h2>${cards([['Diagnóstico', 'A AVA avalia 10 dimensões; o relatório mostra o que corrigir primeiro.'], ['Plano de ação', 'Prioridades, responsáveis e indicadores, com acompanhamento mensal.'], ['Implantação', 'Processos ajustados e tecnologia funcionando na rotina.']])}</section>
 <section class="sec"><h2 style="font-size:24px">Desafios que resolvemos</h2><div class="tags">${DESAFIOS.map((d) => `<a href="/desafios/${d.slug}">${esc(d.nome)}</a>`).join('')}</div></section>
 <section class="sec" style="max-width:860px"><h2>Perguntas frequentes</h2>${faqHtml(faq)}</section>${cta()}`;
@@ -277,14 +284,14 @@ ${fotoBand('consultoria', 'Consultor explicando um processo para a equipe de uma
 
 function avaConnect() {
   const corpo = `<div class="top"><div class="hero"><div><div class="eyebrow">AVA Connect · Divisão de tecnologia</div><h1>Inteligência artificial que <em>trabalha pela sua empresa.</em></h1>
-<p class="lead">A AVA Connect desenvolve a AVA, nossa IA própria, e os produtos que colocam essa inteligência para atender, vender, gerenciar e controlar o ponto 24 horas.</p>
+<p class="lead">A AVA Connect desenvolve a AVA, nossa IA própria, e os produtos que colocam essa inteligência para atrair, atender, vender, analisar o crédito, cobrar, gerenciar e controlar o ponto 24 horas.</p>
 <div class="ctas"><a class="btn" href="${AVA}">Ir para o site da AVA Connect</a><a class="btn-line" href="/diagnostico">Fazer o diagnóstico</a></div></div>${foto('ava-connect', 'Empresário analisando um painel de gestão com especialista de tecnologia', { cls: 'foto foto-hero', eager: true })}</div></div>
-<section class="sec"><h2>Produtos</h2>${produtos(['talk', 'manager', 'ponto'])}</section>
+<section class="sec"><h2>Produtos</h2>${produtos(['talk', 'cred', 'manager', 'growth', 'ponto'])}</section>
 <section class="sec"><h2>Um cérebro só, em vez de dez sistemas que não conversam.</h2><div class="grid">
 <div class="card"><h3>Dados unificados</h3><p>Clientes, vendas, estoque e equipe no mesmo lugar.</p></div><div class="card"><h3>Agentes de IA</h3><p>Cada departamento com um agente que executa, não só sugere.</p></div>
 <div class="card"><h3>Integrações</h3><p>WhatsApp oficial, gateways de pagamento e envio.</p></div><div class="card"><h3>Feita no Brasil</h3><p>Pix, LGPD e o jeito brasileiro de vender.</p></div></div></section>
 <section class="sec"><h2 style="font-size:24px">Soluções</h2><div class="tags">${SOLUCOES.map((s) => `<a href="/solucoes/${s.slug}">${esc(s.nome)}</a>`).join('')}</div></section>${cta()}`;
-  return pagina({ rota: '/ava-connect', titulo: 'AVA Connect: divisão de tecnologia e IA do Grupo Avantte', descricao: 'AVA Talk, AVA Manager e AVA Ponto: inteligência artificial própria que atende, vende, gerencia e controla o ponto 24 horas.',
+  return pagina({ rota: '/ava-connect', titulo: 'AVA Connect: divisão de tecnologia e IA do Grupo Avantte', descricao: 'AVA Talk, AVA Cred, AVA Manager, AVA Growth e AVA Ponto: inteligência artificial própria que atende, vende, cobra, gerencia e controla o ponto 24 horas.',
     corpo, schema: [crumbLd([['Início', '/'], ['AVA Connect', '/ava-connect']])], produto: 'AVA Talk' });
 }
 
@@ -332,15 +339,15 @@ const prioridade = (r) => (r === '/' ? '1.0' : ['/consultoria', '/ava-connect', 
 const sitemap = () => `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${rotasIndexaveis().map((r) =>
   `  <url><loc>${BASE()}${r}</loc><lastmod>${ATUALIZADO}</lastmod><changefreq>${r === '/' ? 'weekly' : 'monthly'}</changefreq><priority>${prioridade(r)}</priority></url>`).join('\n')}\n</urlset>\n`;
 const robots = () => `User-agent: *\nAllow: /\nDisallow: /obrigado\nDisallow: /f/\n\nSitemap: ${BASE()}/sitemap.xml\n`;
-const llms = () => `# Grupo Avantte\n\n> Grupo brasileiro com duas divisões: Avantte Consultoria (consultoria e assessoria empresarial, implantação de tecnologia e IA na operação de PMEs) e AVA Connect (divisão de tecnologia: AVA Talk, AVA Manager e AVA Ponto).\n\n## Principais páginas\n- [Consultoria](${BASE()}/consultoria)\n- [AVA Connect](${BASE()}/ava-connect)\n- [Diagnóstico com IA](${BASE()}/diagnostico): grátis; nota geral, nota por área, riscos e oportunidades\n${FAMILIAS.map((f) => `\n## ${f.titulo}\n${f.itens.map((i) => `- [${i.nome}](${BASE()}/${f.id}/${i.slug}): ${i.h1}`).join('\n')}`).join('\n')}\n\n## Contato\n${EMPRESA.email} · ${EMPRESA.rua}, ${EMPRESA.cidade}/${EMPRESA.uf}\n`;
+const llms = () => `# Grupo Avantte\n\n> Grupo brasileiro com duas divisões: Avantte Consultoria (consultoria e assessoria empresarial, implantação de tecnologia e IA na operação de PMEs) e AVA Connect (divisão de tecnologia: AVA Talk, AVA Cred, AVA Manager, AVA Growth e AVA Ponto).\n\n## Principais páginas\n- [Consultoria](${BASE()}/consultoria)\n- [AVA Connect](${BASE()}/ava-connect)\n- [Diagnóstico com IA](${BASE()}/diagnostico): grátis; nota geral, nota por área, riscos e oportunidades\n${FAMILIAS.map((f) => `\n## ${f.titulo}\n${f.itens.map((i) => `- [${i.nome}](${BASE()}/${f.id}/${i.slug}): ${i.h1}`).join('\n')}`).join('\n')}\n\n## Contato\n${EMPRESA.email} · ${EMPRESA.rua}, ${EMPRESA.cidade}/${EMPRESA.uf}\n`;
 
 // ---------- roteador por domínio ----------
 export function rotasGrupo(app) {
   const r = express.Router();
   const html = (fn) => (_req, res) => res.type('html').set('cache-control', 'public, max-age=600').send(fn());
   r.use('/g/f', express.static(FOTOS_DIR, { maxAge: '30d', immutable: true, fallthrough: false }));
-  // Recrutamento saiu do portfólio (nov/2026): o endereço antigo leva para a lista de serviços.
-  r.get('/servicos/recrutamento-e-selecao', (_req, res) => res.redirect(301, '/servicos'));
+  // Os antigos serviços viraram produtos AVA (nov/2026): endereços antigos levam para as páginas novas.
+  for (const [de, para] of REDIRECIONA) r.get(de, (_req, res) => res.redirect(301, para));
   r.get('/g/site.css', (_req, res) => res.type('text/css').set('cache-control', 'public, max-age=86400').send(CSS));
   r.get('/g/og.png', (_req, res) => res.set('cache-control', 'public, max-age=86400').sendFile(path.resolve('public/brand/grupo-og.png')));
   const arq = (nome, tipo) => (_req, res) => res.type(tipo).set('cache-control', 'public, max-age=604800').sendFile(path.resolve(`public/brand/${nome}`));
@@ -357,9 +364,9 @@ export function rotasGrupo(app) {
   r.get('/contato', html(contato));
   r.get('/obrigado', (_req, res) => res.type('html').set('cache-control', 'no-store').send(obrigado()));
   for (const f of FAMILIAS) {
-    const svc = f.id === 'servicos';
-    r.get(`/${f.id}`, html(() => (svc ? indiceServicos() : indice(f))));
-    for (const i of f.itens) r.get(`/${f.id}/${i.slug}`, html(() => (svc ? servicoPage(i) : landing(f, i))));
+    const svc = f.id === 'produtos';
+    r.get(`/${f.id}`, html(() => (svc ? indiceProdutos() : indice(f))));
+    for (const i of f.itens) r.get(`/${f.id}/${i.slug}`, html(() => (svc ? produtoPage(i) : landing(f, i))));
   }
   r.get('/sitemap.xml', (_req, res) => res.type('application/xml').send(sitemap()));
   r.get('/robots.txt', (_req, res) => res.type('text/plain').send(robots()));
