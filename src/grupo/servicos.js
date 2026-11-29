@@ -1,6 +1,6 @@
 // Produtos AVA vendidos pelo Grupo Avantte (nov/2026): tudo executado por IA,
 // seja o cliente usando o software, seja a Avantte operando com a IA por ele.
-// Cada produto tem página própria em /produtos/<slug>.
+// Cada solução tem página própria em /solucoes/<slug>.
 
 export const PRODUTOS_AVA = [
   { slug: 'ava-talk', logo: 'talk', frente: 'vender', foto: 'home-ava', externo: 'https://avaconnect.com.br/talk', venda: 'Software com implantação',
@@ -18,16 +18,16 @@ export const PRODUTOS_AVA = [
 
   { slug: 'ava-cred', logo: 'cred', frente: 'receber', foto: 'servicos-assessoria-de-cobranca', venda: 'Software ou software com assessoria',
     nome: 'AVA Cred', selo: 'Na assessoria, você só paga um percentual sobre o que for recuperado', botao: 'Quero o AVA Cred',
-    cardTxt: 'Decide a quem dar prazo e cobra quem atrasou, no automático e nas suas regras.',
-    t: 'AVA Cred: crédito e cobrança com IA para PMEs | Grupo Avantte',
+    cardTxt: 'Decide a quem dar prazo e cobra quem atrasou, para clientes pessoa física e jurídica.',
+    t: 'AVA Cred: crédito e cobrança com IA, pessoa física e jurídica | Grupo Avantte',
     h1: 'AVA Cred: venda a prazo com regra e receba o que é seu',
-    sub: 'Análise de crédito e cobrança no mesmo lugar. A IA avalia o cliente antes da venda, sugere limite e prazo, lembra antes do vencimento e negocia no atraso, dentro das regras da sua empresa.',
+    sub: 'Análise de crédito e cobrança no mesmo lugar, para quem vende a empresas e a consumidores. A IA avalia o cliente antes da venda, sugere limite e prazo, lembra antes do vencimento e negocia no atraso, dentro das regras da sua empresa.',
     dores: ['Prazo liberado no feeling e inadimplência descoberta depois', 'Contas atrasadas que ninguém tem tempo de cobrar', 'Cobrança feita pelo dono, que desgasta a relação com o cliente', 'Acordos de parcelamento esquecidos e não acompanhados'],
-    passos: [['Antes da venda', 'A IA analisa o CNPJ, os sócios, os protestos e o histórico de compras e pagamentos com a sua empresa e recomenda limite, prazo e entrada.'], ['Antes do vencimento', 'Lembretes pelo WhatsApp com o Pix ou o boleto, para o cliente não esquecer de pagar.'], ['Depois do vencimento', 'Cobrança e negociação pela IA, dentro do desconto e das parcelas que você definir, com o pagamento direto na sua conta.']],
-    incluso: ['Política de crédito escrita para a sua empresa', 'Recomendação de limite, prazo e entrada por cliente', 'Motivo de cada decisão registrado, com pedido de revisão', 'Lembretes antes do vencimento pelo WhatsApp', 'Cobrança e negociação no atraso, nas suas regras', 'Relatório de recuperado, negociado e pendente'],
+    passos: [['Antes da venda', 'A IA analisa o CPF ou o CNPJ, as restrições e os protestos e o histórico de compras e pagamentos com a sua empresa, e recomenda limite, prazo e entrada.'], ['Antes do vencimento', 'Lembretes pelo WhatsApp com o Pix ou o boleto, para o cliente não esquecer de pagar.'], ['Depois do vencimento', 'Cobrança e negociação pela IA, dentro do desconto e das parcelas que você definir, com o pagamento direto na sua conta.']],
+    incluso: ['Clientes pessoa física (CPF) e jurídica (CNPJ)', 'Política de crédito escrita para a sua empresa', 'Recomendação de limite, prazo e entrada por cliente', 'Motivo de cada decisão registrado, com pedido de revisão', 'Lembretes antes do vencimento pelo WhatsApp', 'Cobrança e negociação no atraso, nas suas regras', 'Relatório de recuperado, negociado e pendente'],
     versoes: [['AVA Cred', 'Você usa o software: análise de crédito, lembretes e régua de cobrança automática, com mensalidade.'], ['AVA Cred com assessoria', 'A Avantte opera a cobrança por você com a IA e acompanha cada acordo até a última parcela. Mensalidade mais um percentual só sobre o que for recuperado.']],
     calc: { titulo: 'Quanto está parado na sua carteira?', campos: [['atraso', 'Total em atraso (R$)'], ['devedores', 'Quantos clientes devem']], tipo: 'cobranca' },
-    faq: [['A Avantte garante que o cliente vai pagar?', 'Não. O AVA Cred reduz o risco e organiza a cobrança; a decisão de vender a prazo é sempre da sua empresa.'], ['A cobrança constrange o meu cliente?', 'Não. Seguimos o Código de Defesa do Consumidor: sem exposição, ameaças ou contato com terceiros, e só em horários permitidos.'], ['O dinheiro passa pela Avantte?', 'Não. O Pix ou o boleto sai pela conta da sua empresa.'], ['E se o cliente discordar de uma decisão de crédito?', 'Cada decisão fica registrada com o motivo e pode ser revista a pedido, como prevê a LGPD.'], ['Funciona com o meu sistema?', 'O AVA Cred trabalha junto com o AVA Talk e o AVA Manager. A ligação com outros sistemas é avaliada na implantação.']] },
+    faq: [['Serve para quem vende ao consumidor final?', 'Sim. O AVA Cred analisa e cobra clientes pessoa física e jurídica: crediário, mensalidades, parcelamentos e vendas a prazo para empresas.'], ['A Avantte garante que o cliente vai pagar?', 'Não. O AVA Cred reduz o risco e organiza a cobrança; a decisão de vender a prazo é sempre da sua empresa.'], ['A cobrança constrange o meu cliente?', 'Não. Seguimos o Código de Defesa do Consumidor: sem exposição, ameaças ou contato com terceiros, e só em horários permitidos.'], ['O dinheiro passa pela Avantte?', 'Não. O Pix ou o boleto sai pela conta da sua empresa.'], ['E se o cliente discordar de uma decisão de crédito?', 'Cada decisão fica registrada com o motivo e pode ser revista a pedido, como prevê a LGPD.'], ['Funciona com o meu sistema?', 'O AVA Cred trabalha junto com o AVA Talk e o AVA Manager. A ligação com outros sistemas é avaliada na implantação.']] },
 
   { slug: 'ava-manager', logo: 'manager', frente: 'gestao', foto: 'ava-connect', externo: 'https://avaconnect.com.br/manager', venda: 'Software: ERP ou Copilot',
     nome: 'AVA Manager', selo: 'Como ERP completo ou ligado ao sistema que você já usa', botao: 'Quero o AVA Manager',
@@ -68,13 +68,13 @@ export const PRODUTOS_AVA = [
 
 // As três frentes que organizam os produtos na página inicial e no índice.
 export const FRENTES = [
-  { id: 'vender', nome: 'Vender mais', txt: 'Mais clientes chegando e cada contato atendido na hora.', foto: 'servicos-captacao-de-clientes', itens: [['AVA Growth · marketing com IA', '/produtos/ava-growth'], ['AVA Talk · atendimento e vendas', '/produtos/ava-talk']] },
-  { id: 'receber', nome: 'Receber melhor', txt: 'Prazo só para quem paga e o atrasado de volta ao caixa.', foto: 'servicos-assessoria-de-cobranca', selo: 'Na assessoria, você só paga sobre o que recuperar', itens: [['AVA Cred · crédito e cobrança', '/produtos/ava-cred']] },
-  { id: 'gestao', nome: 'Gestão e equipe', txt: 'Os números da empresa e a jornada da equipe sob controle.', foto: 'servicos-recrutamento-e-selecao', itens: [['AVA Manager · ERP ou Copilot', '/produtos/ava-manager'], ['AVA Ponto · ponto por reconhecimento facial', '/produtos/ava-ponto']] },
+  { id: 'vender', nome: 'Vender mais', txt: 'Mais clientes chegando e cada contato atendido na hora.', foto: 'servicos-captacao-de-clientes', itens: [['AVA Growth · marketing com IA', '/solucoes/ava-growth'], ['AVA Talk · atendimento e vendas', '/solucoes/ava-talk']] },
+  { id: 'receber', nome: 'Receber melhor', txt: 'Prazo só para quem paga e o atrasado de volta ao caixa.', foto: 'servicos-assessoria-de-cobranca', selo: 'Na assessoria, você só paga sobre o que recuperar', itens: [['AVA Cred · crédito e cobrança', '/solucoes/ava-cred']] },
+  { id: 'gestao', nome: 'Gestão e equipe', txt: 'Os números da empresa e a jornada da equipe sob controle.', foto: 'servicos-recrutamento-e-selecao', itens: [['AVA Manager · ERP ou Copilot', '/solucoes/ava-manager'], ['AVA Ponto · ponto por reconhecimento facial', '/solucoes/ava-ponto']] },
 ];
 
 // Endereços antigos de serviços que agora são produtos.
 export const REDIRECIONA = [
-  ['/servicos', '/produtos'], ['/servicos/assessoria-de-cobranca', '/produtos/ava-cred'], ['/servicos/analise-de-credito', '/produtos/ava-cred'],
-  ['/servicos/captacao-de-clientes', '/produtos/ava-growth'], ['/servicos/recrutamento-e-selecao', '/produtos'],
+  ['/servicos', '/solucoes'], ['/servicos/assessoria-de-cobranca', '/solucoes/ava-cred'], ['/servicos/analise-de-credito', '/solucoes/ava-cred'],
+  ['/servicos/captacao-de-clientes', '/solucoes/ava-growth'], ['/servicos/recrutamento-e-selecao', '/solucoes'],
 ];
