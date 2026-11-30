@@ -1775,8 +1775,8 @@ function blocoSocial(s, ags) {
   const pill = (c) => c.status === 'ativa' ? '<span class="pill ativo">conectada</span>' : `<span class="pill humano" title="${esc(c.erro || '')}">erro</span>`;
   const venc = (c) => c.dias_para_vencer == null ? '' : `<div class="muted" style="font-size:11px">acesso vence em ${c.dias_para_vencer} dia(s) — renova sozinho</div>`;
   return `<div class="card pad" style="margin-bottom:14px" id="cx_social"><div class="row"><b style="font-size:15px;margin-right:auto">Instagram e Facebook</b>
-    <button class="btn small primary" data-sconectar="instagram" ${pronto('instagram') ? '' : 'disabled'}>Conectar Instagram</button>
-    <button class="btn small primary" data-sconectar="facebook" ${pronto('facebook') ? '' : 'disabled'}>Conectar Facebook</button></div>
+    ${s.config.facebook_config && !s.config.instagram ? '' : `<button class="btn small primary" data-sconectar="instagram" ${pronto('instagram') ? '' : 'disabled'}>Conectar Instagram</button>`}
+    <button class="btn small primary" data-sconectar="facebook" ${pronto('facebook') ? '' : 'disabled'}>${s.config.facebook_config ? 'Conectar Facebook e Instagram' : 'Conectar Facebook'}</button></div>
     <p class="muted" style="margin:6px 0 0">A AVA atende no Direct do Instagram e no Messenger, com a mesma IA, o mesmo CRM e a mesma loja do WhatsApp. Só responde enquanto a pessoa estiver conversando (janela de 24 horas da Meta).</p>
     ${aviso}
     <div style="overflow-x:auto"><table style="margin-top:10px"><thead><tr><th>Conta</th><th>Agente</th><th>Comentários</th><th>Status</th><th></th></tr></thead><tbody>
@@ -1787,6 +1787,7 @@ function blocoSocial(s, ags) {
       <td>${pill(c)}${c.status === 'erro' && c.erro ? `<div class="muted" style="font-size:11px">${esc(c.erro)}</div>` : ''}</td>
       <td style="white-space:nowrap"><button class="btn small" data-sdesc="${c.id}">Desconectar</button></td></tr>`).join('') || '<tr><td colspan="5" class="muted">Nenhuma conta conectada.</td></tr>'}</tbody></table></div>
     <details style="margin-top:10px"><summary class="muted" style="cursor:pointer">Antes de conectar o Instagram</summary>
+      ${s.config.facebook_config ? '<p class="muted" style="font-size:12px;margin:6px 0 0">O Instagram é conectado junto com a <b>Página do Facebook</b> a que ele está ligado: no login da Meta, marque a Página e a conta do Instagram. Se o Instagram não estiver ligado a uma Página, ligue antes (app do Instagram → Editar perfil → Página).</p>' : ''}
       <p class="muted" style="font-size:12px;margin:6px 0 0">O perfil precisa ser <b>profissional</b> (Empresa ou Criador). No app do Instagram, ative em Configurações → Mensagens e respostas a stories → Controles de mensagens → Ferramentas conectadas → <b>Permitir acesso às mensagens</b>. A Meta só mostra as mensagens como lidas depois que a AVA responde.</p>
       <p class="muted" style="font-size:12px;margin:6px 0 0">Para a equipe da Avantte cadastrar na Meta — retorno do login: <code>${esc(s.retorno.instagram)}</code> e <code>${esc(s.retorno.facebook)}</code> · avisos (webhook): <code>${esc(s.webhook)}</code></p></details></div>`;
 }

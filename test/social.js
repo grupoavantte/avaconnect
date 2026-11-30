@@ -12,7 +12,7 @@ process.env.PUBLIC_URL = 'https://painel.exemplo.test';
 const realFetch = globalThis.fetch;
 const saidas = []; const fila = []; const claude = []; const wa = []; const meta = []; const graph = [];
 let falhaMeta = null; // quando preenchido, a Meta devolve este erro
-let falhaRenovar = false; let falhaFb = false;
+let falhaRenovar = false; let falhaFb = false; let falhaAssinar = false;
 let perfilIg = { user_id: 'IG_GRUPO', username: 'grupo_teste', name: 'Grupo Teste', account_type: 'BUSINESS' };
 let paginasFb = [{ id: 'PAG_A', name: 'Página A', access_token: 'tok-pag-a' }];
 const json = (d, ok = true) => ({ ok, status: ok ? 200 : 400, json: async () => d, headers: new Map() });
@@ -22,7 +22,7 @@ const respostaGraph = (url) => {
   if (url.includes('ig_exchange_token')) return json({ access_token: 'longo-ig', token_type: 'bearer', expires_in: 5184000 });
   if (url.includes('refresh_access_token')) return falhaRenovar ? json({ error: { message: 'não renovou', code: 400 } }, false) : json({ access_token: 'renovado-ig', expires_in: 5184000 });
   if (/graph\.instagram\.com\/v[\d.]+\/me\?/.test(url)) return json(perfilIg);
-  if (url.includes('/subscribed_apps')) return json({ success: true });
+  if (url.includes('/subscribed_apps')) return falhaAssinar ? json({ error: { message: 'sem permissão para registrar os avisos', code: 200 } }, false) : json({ success: true });
   if (url.includes('fb_exchange_token')) return json({ access_token: 'longo-fb' });
   if (url.includes('/oauth/access_token')) return json({ access_token: 'curto-fb' });
   if (url.includes('/me/accounts')) return json({ data: paginasFb });
@@ -435,6 +435,61 @@ check(!(await (await req2('GET', `/api/tenants/${tid}/social`, ADM)).json()).con
 // depois de desconectada, pode ser conectada em outra empresa (o login prova que quem conectou controla o perfil)
 const rTroca = await volta('instagram', { code: 'C5', state: await conectarUrl('instagram', tid2).then(estadoDe) });
 check(rTroca.loc.startsWith('/app?social=ok') && db.prepare("SELECT tenant_id, agent_id, status FROM social_contas WHERE conta_id = 'IG_GRUPO'").get().tenant_id === tid2, 'conta desconectada pode ser conectada em outra empresa (sem herdar o agente)');
+
+// --- Instagram conectado pelo login do Facebook (Página + Instagram ligado à Página)
+check(['via', 'pagina_id'].every((c) => db.prepare('PRAGMA table_info(social_contas)').all().some((x) => x.name === c)), 'colunas novas (via, pagina_id) foram adicionadas sem mexer nas antigas');
+process.env.META_FB_CONFIG_ID = 'CFG123';
+const urlCfg = await conectarUrl('facebook');
+const pCfg = new URL(urlCfg).searchParams;
+check(urlCfg.startsWith('https://www.facebook.com/') && pCfg.get('config_id') === 'CFG123' && pCfg.get('client_id') === 'FBAPP' && pCfg.get('response_type') === 'code' && !pCfg.get('scope')
+  && pCfg.get('redirect_uri') === 'https://painel.exemplo.test/social/callback/facebook', 'com a configuração do Login para Empresas, o botão usa o config_id (sem lista de permissões)');
+check((await (await req2('GET', `/api/tenants/${tid}/social`, ADM)).json()).config.facebook_config === true, 'o painel sabe que a configuração do Login para Empresas está ligada');
+paginasFb = [
+  { id: 'PAG_B', name: 'Página B', access_token: 'tok-pag-b', instagram_business_account: { id: 'IG_VIA_FB', username: 'perfil_fb', name: 'Perfil FB' } },
+  { id: 'PAG_C', name: 'Página C', access_token: 'tok-pag-c' },
+];
+const gV = graph.length;
+const rVia = await volta('facebook', { code: 'CFB', state: estadoDe(urlCfg) });
+const decVia = decodeURIComponent(rVia.loc);
+const igVia = db.prepare("SELECT * FROM social_contas WHERE rede = 'instagram' AND conta_id = 'IG_VIA_FB'").get();
+const fbB = db.prepare("SELECT * FROM social_contas WHERE rede = 'facebook' AND conta_id = 'PAG_B'").get();
+check(rVia.loc.startsWith('/app?social=ok') && decVia.includes('@perfil_fb') && decVia.includes('Página B'), 'uma conexão só traz a Página e o Instagram ligado a ela');
+check(graph.slice(gV).find((c) => c.url.includes('/me/accounts')).url.includes('instagram_business_account'), 'a AVA pede à Meta o Instagram ligado a cada Página');
+check(igVia && igVia.tenant_id === tid && igVia.via === 'facebook' && igVia.pagina_id === 'PAG_B' && igVia.usuario === 'perfil_fb' && igVia.status === 'ativa' && igVia.token.startsWith('enc:v1:') && abrirToken(igVia.token) === 'tok-pag-b', 'Instagram salvo com o acesso da Página, cifrado');
+check(fbB && fbB.via === 'facebook' && fbB.pagina_id === 'PAG_B' && db.prepare("SELECT 1 FROM social_contas WHERE rede = 'facebook' AND conta_id = 'PAG_C'").get() && !db.prepare("SELECT 1 FROM social_contas WHERE pagina_id = 'PAG_C' AND rede = 'instagram'").get(), 'cada Página vira uma conta; Instagram só é criado quando existe');
+check(decVia.includes('Página C') && decVia.includes('não tem um Instagram'), 'Página sem Instagram ligado recebe um aviso claro');
+
+// Mensagem no Direct entra e a resposta sai pela API do Facebook, com o acesso da Página
+const nVia = meta.length;
+fila.push(fala('Oi! Aqui é a AVA, pelo Instagram.'));
+const rMsgVia = await manda({ object: 'instagram', entry: [{ id: 'IG_VIA_FB', messaging: [{ sender: { id: 'IGSID_VIA' }, recipient: { id: 'IG_VIA_FB' }, timestamp: 1, message: { mid: 'mid_via1', text: 'Oi, tudo bem?' } }] }] });
+const mVia = meta[nVia];
+check(rMsgVia.atendidos === 1 && mVia && /^https:\/\/graph\.facebook\.com\/v[\d.]+\/me\/messages$/.test(mVia.url) && mVia.auth === 'Bearer tok-pag-b' && mVia.body.recipient.id === 'IGSID_VIA' && mVia.body.message.text.includes('pelo Instagram') && !('messaging_type' in mVia.body),
+  'Direct de um Instagram ligado pelo Facebook é respondido pela API do Facebook, com o acesso da Página e sem messaging_type');
+check(db.prepare("SELECT canal FROM conversations WHERE contact_id = (SELECT id FROM contacts WHERE telefone = 'ig_IGSID_VIA')").get()?.canal === 'instagram', 'a conversa fica no canal instagram');
+
+// Vigilância diária: o acesso da Página é conferido (não renovado)
+db.prepare('UPDATE social_contas SET renovado_em = NULL WHERE id = ?').run(igVia.id);
+const gR = graph.length;
+await rotinaTokens();
+check(graph.slice(gR).some((c) => /graph\.facebook\.com\/v[\d.]+\/me\?/.test(c.url) && c.auth === 'Bearer tok-pag-b') && !graph.slice(gR).some((c) => c.url.includes('refresh_access_token') && c.auth === 'Bearer tok-pag-b')
+  && db.prepare('SELECT status FROM social_contas WHERE id = ?').get(igVia.id).status === 'ativa', 'o Instagram ligado pelo Facebook é conferido todo dia (sem tentar renovar pelo Instagram)');
+
+// Desconectar: os avisos da Página só são cancelados quando nenhuma outra conta ativa depende dela
+const gD = graph.length;
+check((await req2('DELETE', `/api/social/contas/${igVia.id}`, ADM)).status === 200 && !graph.slice(gD).some((c) => c.method === 'DELETE' && c.url.includes('/subscribed_apps')), 'desconectar só o Instagram mantém os avisos da Página (o Messenger continua)');
+check((await req2('DELETE', `/api/social/contas/${fbB.id}`, ADM)).status === 200 && graph.slice(gD).some((c) => c.method === 'DELETE' && c.url.includes('/PAG_B/subscribed_apps') && c.auth === 'Bearer tok-pag-b'), 'desconectando a última conta da Página, os avisos dela são cancelados');
+
+// Se a Meta não deixar registrar os avisos, a conexão segue e a tela explica
+falhaAssinar = true;
+const rSemAviso = await volta('facebook', { code: 'CFB2', state: await conectarUrl('facebook').then(estadoDe) });
+const decSemAviso = decodeURIComponent(rSemAviso.loc);
+check(rSemAviso.loc.startsWith('/app?social=ok') && decSemAviso.includes('Não consegui registrar os avisos') && db.prepare("SELECT status FROM social_contas WHERE conta_id = 'IG_VIA_FB'").get().status === 'ativa', 'sem permissão para registrar os avisos, a conta conecta mesmo assim e a tela mostra o que conferir na Meta');
+falhaAssinar = false;
+delete process.env.META_FB_CONFIG_ID;
+paginasFb = [{ id: 'PAG_A', name: 'Página A', access_token: 'tok-pag-a' }];
+check(new URL(await conectarUrl('facebook')).searchParams.get('scope').includes('pages_messaging'), 'sem a configuração, o login antigo do Facebook continua igual');
+
 srv2.close();
 
 check(saidas.length === 0, 'nenhuma chamada saiu para lugar nenhum além da Meta e da IA simuladas');

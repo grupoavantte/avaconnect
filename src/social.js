@@ -121,6 +121,7 @@ export function interpretarAviso(body) {
 // ---------- Envio pela Meta ----------
 const V = process.env.META_GRAPH_VERSION || process.env.WA_GRAPH_VERSION || 'v21.0';
 const API = (rede) => (rede === 'instagram' ? `https://graph.instagram.com/${V}` : `https://graph.facebook.com/${V}`);
+const apiDaConta = (conta) => (conta.rede === 'instagram' && conta.via !== 'facebook' ? API('instagram') : API('facebook'));
 const NOME_REDE = { instagram: 'Instagram', facebook: 'Facebook' };
 const JANELA_MS = 23.5 * 3600e3; // a Meta dá 24h; deixamos uma folga
 
@@ -200,7 +201,7 @@ async function postar(conta, destinatarioId, message) {
   try { token = tokenDaConta(conta); }
   catch (e) { await marcarErro(conta, 'Não consegui abrir o acesso guardado (a chave de cifra mudou ou falta).'); return { ok: false, erro: e.message }; }
   try {
-    res = await fetch(`${API(conta.rede)}/me/messages`, {
+    res = await fetch(`${apiDaConta(conta)}/me/messages`, {
       method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
       body: JSON.stringify({ recipient: { id: destinatarioId }, ...(conta.rede === 'facebook' ? { messaging_type: 'RESPONSE' } : {}), message }),
     });
@@ -333,6 +334,9 @@ export async function processarEventos(eventos) {
 // =================== ETAPA 2c: conectar pelo painel ===================
 if (!db.prepare('PRAGMA table_info(social_contas)').all().some((c) => c.name === 'renovado_em')) db.exec('ALTER TABLE social_contas ADD COLUMN renovado_em TEXT');
 
+for (const [col, def] of [['via', 'TEXT'], ['pagina_id', 'TEXT']])
+  if (!db.prepare('PRAGMA table_info(social_contas)').all().some((c) => c.name === col)) db.exec(`ALTER TABLE social_contas ADD COLUMN ${col} ${def}`);
+
 const CAMPOS_ASSINADOS = {
   instagram: 'messages,messaging_postbacks,messaging_seen,message_reactions,comments,live_comments,mentions',
   facebook: 'messages,messaging_postbacks,feed',
@@ -348,6 +352,7 @@ const utc = (ms) => new Date(ms).toISOString().slice(0, 19).replace('T', ' ');
 export const configSocial = () => ({
   instagram: !!(process.env.INSTAGRAM_APP_ID && process.env.INSTAGRAM_APP_SECRET),
   facebook: !!(process.env.META_APP_ID && process.env.META_APP_SECRET),
+  facebook_config: !!process.env.META_FB_CONFIG_ID,
   cifra: cifraPronta(),
   verificacao: !!process.env.META_VERIFY_TOKEN,
 });
@@ -378,6 +383,10 @@ export function urlDeLogin(rede, selo) {
   if (rede === 'instagram') {
     return 'https://www.instagram.com/oauth/authorize?' + new URLSearchParams({ client_id: process.env.INSTAGRAM_APP_ID, redirect_uri: redirectDe(rede), response_type: 'code', scope: ESCOPOS.instagram, state: selo, force_reauth: 'true' });
   }
+  if (process.env.META_FB_CONFIG_ID) {
+    // Login do Facebook para Empresas: as permissões vêm da configuração criada no app da Meta.
+    return `https://www.facebook.com/${V}/dialog/oauth?` + new URLSearchParams({ client_id: process.env.META_APP_ID, redirect_uri: redirectDe(rede), response_type: 'code', config_id: process.env.META_FB_CONFIG_ID, override_default_response_type: 'true', state: selo });
+  }
   return `https://www.facebook.com/${V}/dialog/oauth?` + new URLSearchParams({ client_id: process.env.META_APP_ID, redirect_uri: redirectDe(rede), response_type: 'code', scope: ESCOPOS.facebook, state: selo });
 }
 
@@ -392,17 +401,17 @@ async function chamar(url, { method = 'GET', token, form } = {}) {
   return dados;
 }
 
-function salvarConta(tenantId, { rede, contaId, nome, usuario, token, expira }) {
+function salvarConta(tenantId, { rede, contaId, nome, usuario, token, expira, via = null, paginaId = null }) {
   const ex = db.prepare('SELECT * FROM social_contas WHERE rede = ? AND conta_id = ?').get(rede, contaId);
   if (ex && ex.tenant_id !== tenantId && ex.status === 'ativa') throw new Error('Esta conta já está conectada em outra empresa.');
   const guardado = cifrarToken(token);
   if (ex) {
-    db.prepare(`UPDATE social_contas SET tenant_id = ?, nome = ?, usuario = ?, token = ?, token_expira = ?, status = 'ativa', erro = NULL, renovado_em = NULL,
-      agent_id = CASE WHEN tenant_id = ? THEN agent_id ELSE NULL END WHERE id = ?`).run(tenantId, nome || null, usuario || null, guardado, expira || null, tenantId, ex.id);
+    db.prepare(`UPDATE social_contas SET tenant_id = ?, nome = ?, usuario = ?, token = ?, token_expira = ?, status = 'ativa', erro = NULL, renovado_em = NULL, via = ?, pagina_id = ?,
+      agent_id = CASE WHEN tenant_id = ? THEN agent_id ELSE NULL END WHERE id = ?`).run(tenantId, nome || null, usuario || null, guardado, expira || null, via, paginaId, tenantId, ex.id);
     return ex.id;
   }
-  return db.prepare('INSERT INTO social_contas (tenant_id, rede, conta_id, nome, usuario, token, token_expira) VALUES (?, ?, ?, ?, ?, ?, ?)')
-    .run(tenantId, rede, contaId, nome || null, usuario || null, guardado, expira || null).lastInsertRowid;
+  return db.prepare('INSERT INTO social_contas (tenant_id, rede, conta_id, nome, usuario, token, token_expira, via, pagina_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(tenantId, rede, contaId, nome || null, usuario || null, guardado, expira || null, via, paginaId).lastInsertRowid;
 }
 
 export async function conectarInstagram(tenant, code) {
@@ -425,27 +434,36 @@ export async function conectarFacebook(tenant, code) {
   const id = process.env.META_APP_ID; const segredo = process.env.META_APP_SECRET;
   const t1 = await chamar(`https://graph.facebook.com/${V}/oauth/access_token?` + new URLSearchParams({ client_id: id, client_secret: segredo, redirect_uri: redirectDe('facebook'), code }));
   const t2 = await chamar(`https://graph.facebook.com/${V}/oauth/access_token?` + new URLSearchParams({ grant_type: 'fb_exchange_token', client_id: id, client_secret: segredo, fb_exchange_token: t1.access_token }));
-  const paginas = (await chamar(`https://graph.facebook.com/${V}/me/accounts?fields=id,name,access_token&limit=100`, { token: t2.access_token })).data || [];
+  const paginas = (await chamar(`https://graph.facebook.com/${V}/me/accounts?fields=id,name,access_token,instagram_business_account{id,username,name}&limit=100`, { token: t2.access_token })).data || [];
   if (!paginas.length) throw new Error('Nenhuma Página foi liberada. Conecte de novo e marque a Página que vai atender.');
-  const nomes = [];
+  const nomes = []; const avisos = [];
   for (const p of paginas) {
-    await chamar(`https://graph.facebook.com/${V}/${p.id}/subscribed_apps?` + new URLSearchParams({ subscribed_fields: CAMPOS_ASSINADOS.facebook }), { method: 'POST', token: p.access_token });
-    salvarConta(tenant.id, { rede: 'facebook', contaId: String(p.id), nome: p.name, usuario: null, token: p.access_token, expira: null }); // token de Página não expira
+    // Se a Meta não liberou o registro automático dos avisos, a conexão segue e o aviso aparece na tela.
+    let registrada = true;
+    try { await chamar(`https://graph.facebook.com/${V}/${p.id}/subscribed_apps?` + new URLSearchParams({ subscribed_fields: CAMPOS_ASSINADOS.facebook }), { method: 'POST', token: p.access_token }); }
+    catch (e) { registrada = false; console.error(`[social] avisos da Página não registrados: ${e.message}`); avisos.push(`Não consegui registrar os avisos da Página ${p.name}. Confira no painel da Meta se os avisos (webhooks) estão ligados.`); }
+    salvarConta(tenant.id, { rede: 'facebook', contaId: String(p.id), nome: p.name, usuario: null, token: p.access_token, expira: null, via: 'facebook', paginaId: String(p.id) }); // token de Página não expira
     nomes.push(p.name);
+    const ig = p.instagram_business_account;
+    if (ig?.id) {
+      // Instagram ligado à Página: o Direct usa o acesso da Página (graph.facebook.com), sem o login do Instagram.
+      salvarConta(tenant.id, { rede: 'instagram', contaId: String(ig.id), nome: ig.name || p.name, usuario: ig.username || null, token: p.access_token, expira: null, via: 'facebook', paginaId: String(p.id) });
+      nomes.push(ig.username ? '@' + ig.username : String(ig.id));
+    } else if (registrada) avisos.push(`A Página ${p.name} não tem um Instagram profissional ligado. Para atender no Instagram, ligue a conta à Página e conecte de novo.`);
   }
-  return { contas: nomes };
+  return { contas: nomes, avisos };
 }
 
 // --- renovação e vigilância dos acessos (rodada pelo agendador; cada conta é olhada no máximo uma vez por dia)
 export async function rotinaTokens() {
   const contas = db.prepare(`SELECT * FROM social_contas WHERE status = 'ativa' AND (renovado_em IS NULL OR renovado_em < datetime('now', '-1 day'))
-    AND (rede = 'facebook' OR (token_expira IS NOT NULL AND token_expira < datetime('now', '+20 days')))`).all();
+    AND (rede = 'facebook' OR via = 'facebook' OR (token_expira IS NOT NULL AND token_expira < datetime('now', '+20 days')))`).all();
   const r = { renovadas: 0, falhas: 0, conferidas: 0 };
   for (const c of contas) {
     const dias = c.token_expira ? Math.floor((new Date(c.token_expira.replace(' ', 'T') + 'Z') - Date.now()) / 86400e3) : null;
     try {
       const token = abrirToken(c.token);
-      if (c.rede === 'instagram') {
+      if (c.rede === 'instagram' && c.via !== 'facebook') {
         const n = await chamar('https://graph.instagram.com/refresh_access_token?' + new URLSearchParams({ grant_type: 'ig_refresh_token', access_token: token }));
         db.prepare("UPDATE social_contas SET token = ?, token_expira = ?, renovado_em = datetime('now'), erro = NULL WHERE id = ?")
           .run(cifrarToken(n.access_token), utc(Date.now() + (Number(n.expires_in) || 60 * 86400) * 1000), c.id);
@@ -518,7 +536,11 @@ export function socialRouter(canSee) {
   r.delete('/social/contas/:cid', barra, async (req, res) => {
     const c = daConta(req, res); if (!c) return;
     if (!pode(req.user, 'conexoes')) return res.status(403).json({ erro: 'Só o dono da conta desconecta as redes sociais.' });
-    try { await chamar(`${API(c.rede)}/${c.conta_id}/subscribed_apps`, { method: 'DELETE', token: abrirToken(c.token) }); } catch { /* segue: o importante é parar de atender aqui */ }
+    const outraNaPagina = c.pagina_id && db.prepare("SELECT 1 FROM social_contas WHERE pagina_id = ? AND id <> ? AND status = 'ativa'").get(c.pagina_id, c.id);
+    if (!outraNaPagina) {
+      const alvo = c.via === 'facebook' ? c.pagina_id : c.conta_id;
+      try { await chamar(`${apiDaConta(c)}/${alvo}/subscribed_apps`, { method: 'DELETE', token: abrirToken(c.token) }); } catch { /* segue: o importante é parar de atender aqui */ }
+    }
     db.prepare("UPDATE social_contas SET status = 'desconectada', token = '', token_expira = NULL, erro = NULL WHERE id = ?").run(c.id);
     res.json({ ok: true });
   });
@@ -538,7 +560,7 @@ export function rotasSocial(app) {
     if (!tenant) return volta(false, 'Empresa não encontrada.');
     try {
       const r = await (rede === 'instagram' ? conectarInstagram : conectarFacebook)(tenant, String(req.query.code || '').replace(/#_$/, ''));
-      volta(true, `Conectado: ${r.contas.join(', ')}`, tenant.id);
+      volta(true, `Conectado: ${r.contas.join(', ')}${r.avisos?.length ? ' · Atenção: ' + r.avisos.join(' ') : ''}`, tenant.id);
     } catch (e) { console.error('[social] conexão:', e.message); volta(false, e.message, tenant.id); }
   });
   app.get('/webhooks/meta', (req, res) => {
