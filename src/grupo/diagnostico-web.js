@@ -8,6 +8,7 @@ import { HANDLERS } from '../ganchos.js';
 import { upsertLeadDiagnostico } from '../diagnostico.js';
 import { criarCobrancaDiagnostico } from '../payments.js';
 import { sendEmail } from '../email.js';
+import { enviarModelo } from '../modelos.js';
 import { normalizarTelefone } from '../canais.js';
 import { sugerirHorarios, horariosLivres, agendarReuniao, rotuloHorario } from '../vendas.js';
 import { linksConvite } from '../agenda.js';
@@ -132,6 +133,53 @@ ${ac ? `<p><b>Por onde começar:</b> ${escH(ac.acao)} (prazo: ${escH(ac.prazo)})
   return 'enviado';
 };
 
+// ---------------- Diagnóstico começado e não terminado ----------------
+// O contato é salvo assim que a pessoa preenche nome, e-mail e WhatsApp (status 'iniciado_site').
+// Se ela parar no meio, recebe um lembrete com o link para continuar de onde parou.
+export const INICIADO = 'iniciado_site';
+function ordemRespondida(r) {
+  let i = 0;
+  for (const p of PERGUNTAS) { if (!visivel(p, r, PERGUNTAS)) continue; if (r[p.id] == null) break; i++; }
+  return i;
+}
+function faltam(diag) {
+  let r = {}; try { r = JSON.parse(diag.respostas || '{}'); } catch {}
+  const vis = PERGUNTAS.filter((p) => visivel(p, r, PERGUNTAS));
+  return Math.max(1, vis.length - ordemRespondida(r));
+}
+export function agendarRetomadaDiag(diagId, n, horas) {
+  const quando = n === 1 ? new Date(Date.now() + horas * 3600e3).toISOString().slice(0, 19).replace('T', ' ') : horarioComercial(horas);
+  db.prepare("INSERT INTO jobs (tipo, payload, executar_em) VALUES ('diag_site_retomar', ?, ?)").run(JSON.stringify({ diagnostic_id: diagId, n }), quando);
+}
+HANDLERS.diag_site_retomar = async ({ diagnostic_id, n }) => {
+  const diag = db.prepare("SELECT * FROM diagnostics WHERE id = ? AND origem = 'site'").get(diagnostic_id);
+  if (!diag) return 'diagnóstico não encontrado';
+  if (diag.status !== INICIADO) return 'já concluído';
+  if (diag.lembretes_off) return 'cliente pediu para não receber';
+  const tenant = db.prepare('SELECT * FROM tenants WHERE id = ?').get(diag.tenant_id);
+  const contact = db.prepare('SELECT * FROM contacts WHERE id = ?').get(diag.contact_id);
+  let r = {}; try { r = JSON.parse(diag.respostas || '{}'); } catch {}
+  const empresa = r._empresa || 'sua empresa';
+  const nome1 = (contact.nome || '').split(' ')[0];
+  const url = `${GRUPO()}/diagnostico/continuar/${diag.token}`;
+  const falta = faltam(diag);
+  const feitos = [];
+  if (contact.email) {
+    const subject = n === 1 ? `${nome1 ? nome1 + ', o' : 'O'} diagnóstico de ${empresa} ficou pela metade` : `Faltam ${falta} perguntas para o diagnóstico de ${empresa}`;
+    const miolo = n === 1
+      ? `<p>Olá, ${escH(nome1)}!</p><p>Você começou o diagnóstico de <b>${escH(empresa)}</b> e parou no meio. Suas respostas estão salvas: ${falta <= 3 ? 'falta muito pouco' : `faltam ${falta} perguntas rápidas`}.</p><p>No final, você vê na hora a nota de cada área, o impacto estimado por ano e o parecer da área mais crítica.</p><p>${botao(url, 'Continuar de onde parei')}</p>`
+      : `<p>Olá, ${escH(nome1)}!</p><p>O diagnóstico de <b>${escH(empresa)}</b> continua salvo, esperando por você. São só ${falta} perguntas de um toque para ver onde a empresa está perdendo resultado.</p><p>${botao(url, 'Terminar meu diagnóstico')}</p>`;
+    await sendEmail(comoGrupo(tenant), { to: contact.email, subject, html: emailHtml(miolo + rodapeSair(diag)),
+      text: `${subject}\nContinue de onde parou: ${url}\nPara não receber mais: ${GRUPO()}/diagnostico/sair/${diag.token}` });
+    feitos.push('e-mail');
+  }
+  if (n === 1 && contact.telefone && await enviarModelo(tenant, contact.telefone, 'ava_lead_formulario', [nome1 || 'tudo bem', 'Grupo Avantte', `o diagnóstico de ${empresa}, que ficou pela metade. Para continuar: ${url}`]).catch(() => false)) feitos.push('WhatsApp');
+  const lead = db.prepare('SELECT id FROM leads WHERE tenant_id = ? AND contact_id = ?').get(tenant.id, contact.id);
+  if (lead && feitos.length) logActivity(tenant.id, lead.id, `Lembrete ${n} para terminar o diagnóstico enviado por ${feitos.join(' e ')} (faltavam ${falta} perguntas)`, { autor: 'sistema' });
+  if (n === 1) agendarRetomadaDiag(diag.id, 2, 24);
+  return feitos.length ? 'enviado: ' + feitos.join(', ') : 'sem canal';
+};
+
 /** h = helpers do site: { pagina, esc, faqHtml, BASE, EMPRESA, OK } */
 export function criarDiagnosticoWeb(h) {
   const { esc } = h;
@@ -152,7 +200,7 @@ export function criarDiagnosticoWeb(h) {
 <label>Empresa<input name="empresa" autocomplete="organization" required maxlength="160"></label>
 <label>E-mail<input name="email" type="email" autocomplete="email" required maxlength="160" placeholder="voce@empresa.com.br"></label>
 <label>WhatsApp<input name="whatsapp" type="tel" inputmode="tel" autocomplete="tel" required maxlength="20" placeholder="(11) 99999-9999"></label>
-<label class="ok"><input type="checkbox" name="consentimento" value="sim" required><span>Autorizo o uso das respostas para o diagnóstico e o envio do resultado por e-mail, conforme a <a href="/privacidade">política de privacidade</a>.</span></label>
+<label class="ok"><input type="checkbox" name="consentimento" value="sim" required><span>Autorizo o uso das respostas para o diagnóstico e o contato por e-mail e WhatsApp sobre o resultado, conforme a <a href="/privacidade">política de privacidade</a>.</span></label>
 <input class="hp" name="_hp" tabindex="-1" autocomplete="off" aria-hidden="true"><p class="dg-erro" aria-live="polite"></p>
 <button class="btn" type="submit">Começar o diagnóstico</button><p style="font-size:12px;color:#46546B;margin:6px 0 0">Cerca de 30 perguntas rápidas, de um toque. Dá para continuar depois de onde parou.</p></form></div></div></div>
 <div id="qz" hidden><div class="qz-in">
@@ -185,6 +233,8 @@ ${visivel.toString()}
 ${calcImpacto.toString()}
 const K='avt_diag_v2';let st={dados:null,r:{},i:0};try{st=Object.assign(st,JSON.parse(localStorage.getItem(K)||'{}'))}catch(e){}
 const salvar=()=>{try{localStorage.setItem(K,JSON.stringify(st))}catch(e){}};
+const sync=(beacon)=>{if(!st.token)return;const b=JSON.stringify({respostas:st.r});const u='/diagnostico/progresso/'+st.token;try{if(beacon&&navigator.sendBeacon)navigator.sendBeacon(u,new Blob([b],{type:'application/json'}));else fetch(u,{method:'POST',headers:{'content-type':'application/json'},body:b,keepalive:true}).catch(()=>{})}catch(e){}};
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')sync(true)});
 const f=document.getElementById('dg');const qz=document.getElementById('qz');const $=(s)=>qz.querySelector(s);
 const lista=()=>P.filter(p=>visivel(p,st.r,P));
 const GEN={0:'Anotei como ponto crítico. Vou detalhar o porquê no parecer.',1:'Entendi. Aqui tem bastante espaço para melhorar.',2:'Bom. Dá para ir além, e vou mostrar como.',3:'Ótimo, esse é um ponto forte da empresa.'};
@@ -199,7 +249,7 @@ atualizaImp();qz.scrollTop=0;}
 let tmr;function responder(p,k,b){clearTimeout(tmr);st.r[p.id]=k;salvar();$('.qz-opcoes').querySelectorAll('button').forEach(x=>x.classList.toggle('sel',x===b));atualizaImp();
 const op=p.opcoes[k];const msg=op.c||(p.area!=='empresa'&&op.s!=null&&(st.i%3===1||op.s===0)?GEN[op.s]:null);
 if(msg){$('.qz-ava p').textContent=msg;$('.qz-ava').hidden=false;tmr=setTimeout(avancar,op.c?3200:1800);}else tmr=setTimeout(avancar,320);}
-function avancar(){clearTimeout(tmr);const L=lista();const atual=L[st.i];st.i++;salvar();const prox=L[st.i];
+function avancar(){clearTimeout(tmr);const L=lista();const atual=L[st.i];st.i++;salvar();if(st.i%3===0)sync();const prox=L[st.i];
 if(prox&&atual&&prox.area!==atual.area&&atual.area!=='empresa')return fimArea(atual.area,prox.area);mostrar();}
 function fimArea(id,prox){const L=P.filter(p=>p.area===id&&visivel(p,st.r,P));const pts=L.map(p=>p.opcoes[st.r[p.id]]&&p.opcoes[st.r[p.id]].s).filter(s=>s!=null);
 const nota=pts.length?Math.round(pts.reduce((a,b)=>a+b,0)/(pts.length*3)*100):null;const imp=impacto(st.r,P).itens.filter(i=>i.area===id);const crit=pts.filter(s=>s<=1).length;
@@ -209,14 +259,16 @@ $('.qz-prox').textContent='Próxima: '+A.find(a=>a.id===prox).nome+' →';$('.qz
 $('.qz-seguir').onclick=avancar;
 $('.qz-voltar').onclick=()=>{clearTimeout(tmr);if(st.i>0){st.i--;salvar();mostrar();}else{qz.hidden=true;document.body.style.overflow='';document.body.classList.remove('qz-on');}};
 const erro=(t)=>f.querySelector('.dg-erro').textContent=t||'';
-if(st.dados){['nome','empresa','email','whatsapp'].forEach(c=>{if(st.dados[c])f.elements[c].value=st.dados[c]});if(st.i>0)f.querySelector('button[type=submit]').textContent='Continuar de onde parei';}
+if(st.dados){['nome','empresa','email','whatsapp'].forEach(c=>{if(st.dados[c])f.elements[c].value=st.dados[c]});if(st.dados.consentimento)f.elements.consentimento.checked=true;if(st.i>0)f.querySelector('button[type=submit]').textContent='Continuar de onde parei';}
 f.onsubmit=(e)=>{e.preventDefault();const d=Object.fromEntries(new FormData(f));
 for(const c of ['nome','empresa','email','whatsapp'])if(!String(d[c]||'').trim()){erro('Preencha todos os campos para começar.');return;}
 if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(d.email)){erro('Confira o e-mail.');return;}if(String(d.whatsapp).replace(/\\D/g,'').length<10){erro('Confira o WhatsApp com DDD.');return;}if(!d.consentimento){erro('Marque a autorização para receber o resultado por e-mail.');return;}
-erro('');st.dados=d;salvar();qz.hidden=false;document.body.style.overflow='hidden';document.body.classList.add('qz-on');mostrar();try{fbq&&fbq('track','InitiateCheckout',{content_name:'Diagnóstico'})}catch(x){}};
+erro('');const novo=!st.token;st.dados=d;salvar();qz.hidden=false;document.body.style.overflow='hidden';document.body.classList.add('qz-on');mostrar();
+if(novo){fetch('/diagnostico/iniciar',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({dados:d})}).then(x=>x.json()).then(j=>{if(j&&j.token){st.token=j.token;salvar();sync();}}).catch(()=>{});try{fbq&&fbq('track','Lead',{content_name:'Diagnóstico iniciado'})}catch(x){}}};
+if(st.dados&&/[?&]continuar=1/.test(location.search)){history.replaceState(null,'','/diagnostico');f.requestSubmit?f.requestSubmit():f.onsubmit(new Event('submit'));}
 async function enviar(){$('.qz-card').hidden=true;$('.qz-fim').hidden=true;$('.qz-envio').hidden=false;$('.qz-barra i').style.width='100%';
-try{const x=await fetch('/diagnostico/enviar',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({dados:st.dados,respostas:st.r})});const j=await x.json();
-if(!x.ok)throw new Error(j.erro||'Falha');try{fbq&&fbq('track','Lead',{content_name:'Diagnóstico'})}catch(e){}try{localStorage.removeItem(K)}catch(e){}location.href=j.url;}
+try{const x=await fetch('/diagnostico/enviar',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({dados:st.dados,respostas:st.r,token:st.token||null})});const j=await x.json();
+if(!x.ok)throw new Error(j.erro||'Falha');try{fbq&&fbq('track','CompleteRegistration',{content_name:'Diagnóstico concluído'})}catch(e){}try{localStorage.removeItem(K)}catch(e){}location.href=j.url;}
 catch(e){$('.qz-envio').innerHTML='<h2>Não conseguimos salvar agora.</h2><p>'+e.message+'. Suas respostas estão guardadas.</p><button class="btn" onclick="location.reload()">Tentar de novo</button>';}}})();</script>`;
     return h.pagina({ rota: '/diagnostico', titulo: 'Diagnóstico empresarial com IA, grátis | Grupo Avantte',
       descricao: `Uma consultoria prévia feita por IA: ${AREAS.length} áreas da gestão, impacto estimado por ano e o parecer da área mais crítica. Grátis, em cerca de 8 minutos.`,
@@ -224,17 +276,77 @@ catch(e){$('.qz-envio').innerHTML='<h2>Não conseguimos salvar agora.</h2><p>'+e
   }
 
   // ---------------- Recebe as respostas ----------------
-  async function receber(req, res) {
-    const t = avantte();
-    const { dados = {}, respostas = {} } = req.body || {};
-    if (!t) return res.status(503).json({ erro: 'Diagnóstico indisponível no momento' });
-    if (dados._hp) return res.json({ url: '/' });
-    if (limitar(req.ip)) return res.status(429).json({ erro: 'Muitos diagnósticos seguidos' });
+  // Valida e grava o contato (nome, empresa, e-mail, WhatsApp). Devolve { erro } ou os dados normalizados.
+  function salvarContato(t, dados) {
     const nome = String(dados.nome || '').trim().slice(0, 120);
     const empresa = String(dados.empresa || '').trim().slice(0, 160);
     const email = String(dados.email || '').trim().toLowerCase();
     const fone = normalizarTelefone(dados.whatsapp);
-    if (!nome || !empresa || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !fone) return res.status(400).json({ erro: 'Confira nome, empresa, e-mail e WhatsApp' });
+    if (!nome || !empresa || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !fone) return { erro: 'Confira nome, empresa, e-mail e WhatsApp' };
+    db.prepare('INSERT INTO contacts (tenant_id, telefone, nome) VALUES (?, ?, ?) ON CONFLICT(tenant_id, telefone) DO UPDATE SET nome = COALESCE(contacts.nome, excluded.nome)').run(t.id, fone, nome);
+    const contact = db.prepare('SELECT * FROM contacts WHERE tenant_id = ? AND telefone = ?').get(t.id, fone);
+    db.prepare('UPDATE contacts SET email = ? WHERE id = ?').run(email, contact.id); contact.email = email;
+    return { nome, empresa, email, fone, contact };
+  }
+
+  // Primeira tela preenchida: o contato já vira lead no CRM, mesmo que a pessoa pare no meio.
+  async function iniciar(req, res) {
+    const t = avantte();
+    const { dados = {} } = req.body || {};
+    if (!t) return res.status(503).json({ erro: 'Diagnóstico indisponível no momento' });
+    if (dados._hp) return res.json({ token: null });
+    if (limitar(req.ip)) return res.status(429).json({ erro: 'Muitos diagnósticos seguidos' });
+    const c = salvarContato(t, dados);
+    if (c.erro) return res.status(400).json({ erro: c.erro });
+    const { contact, empresa, email } = c;
+    const aberto = db.prepare(`SELECT * FROM diagnostics WHERE contact_id = ? AND origem = 'site' AND status = '${INICIADO}' AND criado_em >= datetime('now','-14 days') ORDER BY id DESC LIMIT 1`).get(contact.id);
+    if (aberto) return res.json({ token: aberto.token });
+    const token = crypto.randomBytes(16).toString('hex');
+    db.prepare(`INSERT INTO diagnostics (tenant_id, contact_id, status, etapa, respostas, valor, token, origem) VALUES (?, ?, '${INICIADO}', 0, ?, ?, ?, 'site')`)
+      .run(t.id, contact.id, JSON.stringify({ _empresa: empresa }), t.diagnostico_preco || 297, token);
+    db.prepare(`INSERT INTO leads (tenant_id, contact_id, nome, empresa, email, interesse, etapa, resumo, origem, criado_em)
+      VALUES (?, ?, ?, ?, ?, 'Diagnóstico empresarial', 'novo', 'Começou o diagnóstico no site', 'site', datetime('now'))
+      ON CONFLICT(tenant_id, contact_id) DO UPDATE SET empresa = COALESCE(leads.empresa, excluded.empresa), email = COALESCE(leads.email, excluded.email), atualizado_em = datetime('now')`)
+      .run(t.id, contact.id, c.nome, empresa, email);
+    const lead = db.prepare('SELECT id FROM leads WHERE tenant_id = ? AND contact_id = ?').get(t.id, contact.id);
+    if (lead) logActivity(t.id, lead.id, `Começou o diagnóstico no site (${empresa}). Se não terminar, recebe lembrete em 1 hora com o link para continuar.`, { autor: 'sistema' });
+    agendarRetomadaDiag(porToken(token).id, 1, 1);
+    res.json({ token });
+  }
+
+  // Progresso salvo no servidor: permite continuar em outro aparelho pelo link do lembrete.
+  function progresso(req, res) {
+    const d = porToken(req.params.token);
+    if (!d || d.status !== INICIADO) return res.json({ ok: false });
+    const resp = (req.body && req.body.respostas) || {};
+    let atual = {}; try { atual = JSON.parse(d.respostas || '{}'); } catch {}
+    const r = { _empresa: atual._empresa };
+    for (const p of PERGUNTAS) { const v = Number(resp[p.id]); if (Number.isInteger(v) && v >= 0 && v < p.opcoes.length) r[p.id] = v; }
+    db.prepare('UPDATE diagnostics SET respostas = ?, etapa = ? WHERE id = ?').run(JSON.stringify(r), ordemRespondida(r), d.id);
+    res.json({ ok: true });
+  }
+
+  // Link do lembrete: restaura as respostas no navegador e abre o questionário onde parou.
+  function continuar(req, res) {
+    const d = porToken(req.params.token);
+    if (!d) return res.redirect(303, '/diagnostico');
+    if (d.status !== INICIADO) return res.redirect(303, `/diagnostico/resultado/${d.token}`);
+    const contact = db.prepare('SELECT * FROM contacts WHERE id = ?').get(d.contact_id);
+    let r = {}; try { r = JSON.parse(d.respostas || '{}'); } catch {}
+    const empresa = r._empresa || ''; delete r._empresa;
+    const st = { dados: { nome: contact?.nome || '', empresa, email: contact?.email || '', whatsapp: contact?.telefone || '', consentimento: 'sim' }, r, i: ordemRespondida(r), token: d.token };
+    res.set('cache-control', 'no-store').type('html').send(`<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><script>try{localStorage.setItem('avt_diag_v2',${JSON.stringify(JSON.stringify(st)).replace(/</g, '\\u003c')})}catch(e){}location.replace('/diagnostico?continuar=1')</script>`);
+  }
+
+  async function receber(req, res) {
+    const t = avantte();
+    const { dados = {}, respostas = {}, token: tokenIni } = req.body || {};
+    if (!t) return res.status(503).json({ erro: 'Diagnóstico indisponível no momento' });
+    if (dados._hp) return res.json({ url: '/' });
+    if (limitar(req.ip)) return res.status(429).json({ erro: 'Muitos diagnósticos seguidos' });
+    const c = salvarContato(t, dados);
+    if (c.erro) return res.status(400).json({ erro: c.erro });
+    const { empresa, email, contact } = c;
     const r = {};
     for (const p of PERGUNTAS) {
       if (!visivel(p, r, PERGUNTAS)) continue;
@@ -243,13 +355,20 @@ catch(e){$('.qz-envio').innerHTML='<h2>Não conseguimos salvar agora.</h2><p>'+e
       r[p.id] = v;
     }
     r._empresa = empresa;
-    db.prepare('INSERT INTO contacts (tenant_id, telefone, nome) VALUES (?, ?, ?) ON CONFLICT(tenant_id, telefone) DO UPDATE SET nome = COALESCE(contacts.nome, excluded.nome)').run(t.id, fone, nome);
-    const contact = db.prepare('SELECT * FROM contacts WHERE tenant_id = ? AND telefone = ?').get(t.id, fone);
-    db.prepare('UPDATE contacts SET email = ? WHERE id = ?').run(email, contact.id); contact.email = email;
     const { porArea, geral } = calcNotas(r);
-    const token = crypto.randomBytes(16).toString('hex');
-    db.prepare(`INSERT INTO diagnostics (tenant_id, contact_id, status, etapa, respostas, nota_geral, notas, valor, token, origem)
-      VALUES (?, ?, 'aguardando_pagamento', ?, ?, ?, ?, ?, ?, 'site')`).run(t.id, contact.id, Object.keys(r).length, JSON.stringify(r), geral, JSON.stringify(porArea), t.diagnostico_preco || 297, token);
+    const ini = tokenIni ? porToken(String(tokenIni)) : null;
+    let token;
+    if (ini && ini.status === INICIADO && ini.contact_id === contact.id) {
+      token = ini.token;
+      db.prepare("UPDATE diagnostics SET status = 'aguardando_pagamento', etapa = ?, respostas = ?, nota_geral = ?, notas = ?, valor = ? WHERE id = ?")
+        .run(Object.keys(r).length, JSON.stringify(r), geral, JSON.stringify(porArea), t.diagnostico_preco || 297, ini.id);
+    } else {
+      token = crypto.randomBytes(16).toString('hex');
+      db.prepare(`INSERT INTO diagnostics (tenant_id, contact_id, status, etapa, respostas, nota_geral, notas, valor, token, origem)
+        VALUES (?, ?, 'aguardando_pagamento', ?, ?, ?, ?, ?, ?, 'site')`).run(t.id, contact.id, Object.keys(r).length, JSON.stringify(r), geral, JSON.stringify(porArea), t.diagnostico_preco || 297, token);
+      // Diagnóstico começado em outro aparelho e terminado aqui: o rascunho antigo sai da fila de lembretes.
+      db.prepare(`UPDATE diagnostics SET status = 'cancelado' WHERE contact_id = ? AND origem = 'site' AND status = '${INICIADO}'`).run(contact.id);
+    }
     const imp = calcImpacto(r, PERGUNTAS);
     const lead = upsertLeadDiagnostico(t, contact, null, 'proposta', { resumo: `Diagnóstico no site: nota ${geral}/100${imp.total ? `, impacto estimado ${reais(imp.total)}/ano` : ''}`, valor: t.diagnostico_preco || 297 });
     db.prepare("UPDATE leads SET origem = 'site', empresa = COALESCE(empresa, ?), email = COALESCE(email, ?) WHERE id = ?").run(empresa, email, lead.id);
@@ -356,6 +475,9 @@ ${msg ? `<p style="color:#FF8A80">${esc(msg)}</p>` : ''}${horas.length ? `<form 
   // ---------------- Rotas ----------------
   return function rotas(r) {
     r.get('/diagnostico', (_req, res) => res.type('html').set('cache-control', 'public, max-age=600').send(paginaQuestionario()));
+    r.post('/diagnostico/iniciar', express.json({ limit: '5kb' }), (req, res) => iniciar(req, res).catch((e) => { console.error('[diagnostico-web] iniciar', e); res.status(500).json({ erro: 'Não conseguimos salvar agora' }); }));
+    r.post('/diagnostico/progresso/:token', express.json({ limit: '20kb' }), (req, res) => { try { progresso(req, res); } catch (e) { console.error('[diagnostico-web] progresso', e); res.status(500).json({ ok: false }); } });
+    r.get('/diagnostico/continuar/:token', continuar);
     r.post('/diagnostico/enviar', express.json({ limit: '20kb' }), (req, res) => receber(req, res).catch((e) => { console.error('[diagnostico-web]', e); res.status(500).json({ erro: 'Não conseguimos salvar agora' }); }));
     r.get('/diagnostico/resultado/:token', (req, res) => {
       const d = porToken(req.params.token);
