@@ -524,6 +524,22 @@ const rLim = await manda({ object: 'instagram', entry: [{ id: 'IG_LIMITE', messa
 check(rLim.atendidos === 1 && claude.length === nClaudeLim && meta.length === nMetaLim + 1 && meta.at(-1).body.message.text.includes('atendente'), 'passou do limite de conversas do plano: o Instagram não gasta IA e avisa que um atendente responde');
 check(db.prepare("SELECT status, motivo_transbordo FROM conversations WHERE contact_id = (SELECT id FROM contacts WHERE telefone = 'ig_IGSID_LIM')").get()?.motivo_transbordo === 'Limite do plano atingido', 'a conversa vai para a equipe com o motivo "Limite do plano atingido"');
 
+
+// --- Lista de empresas liberadas (SOCIAL_EMPRESAS): só a empresa de demonstração, sem abrir para os clientes
+delete process.env.SOCIAL_PUBLICO;
+process.env.SOCIAL_EMPRESAS = ` ${porPlano.essencial.id} , 9999 `;
+const demo = porPlano.essencial; const outroP = porPlano.premium;
+check((await req2('GET', `/api/tenants/${demo.id}/social`, demo.dono)).status === 200, 'empresa da lista SOCIAL_EMPRESAS: o dono vê as conexões mesmo com SOCIAL_PUBLICO desligado');
+check((await req2('GET', `/api/tenants/${outroP.id}/social`, outroP.dono)).status === 403 && (await req2('GET', `/api/tenants/${porPlano.profissional.id}/social`, porPlano.profissional.dono)).status === 403, 'empresas fora da lista continuam sem ver, de qualquer plano');
+check((await req2('GET', `/api/tenants/${demo.id}/social`, outroP.dono)).status === 403, 'o dono de uma empresa fora da lista não vê a empresa da lista');
+check((await req2('POST', `/api/tenants/${demo.id}/social/conectar/facebook`, demo.dono)).status === 200, 'o dono da empresa da lista consegue iniciar a conexão');
+check((await req2('POST', `/api/tenants/${demo.id}/social/conectar/facebook`, { admin: false, papel: 'atendente', tenantId: demo.id, userId: 998 })).status === 403, 'atendente da empresa da lista continua sem conectar');
+const contaDemo = db.prepare("INSERT INTO social_contas (tenant_id, rede, conta_id, token, nome) VALUES (?, 'facebook', 'PAG_DEMO', 'tok-demo', 'Página Demo')").run(demo.id).lastInsertRowid;
+check((await req2('PUT', `/api/social/contas/${contaDemo}`, demo.dono, { esconder_ofensas: false })).status === 200 && (await req2('PUT', `/api/social/contas/${contaDemo}`, outroP.dono, { esconder_ofensas: true })).status === 404, 'a empresa da lista mexe nas próprias contas; as outras não alcançam');
+check((await req2('GET', `/api/tenants/${outroP.id}/social`, ADM)).status === 200, 'o administrador continua vendo todas as empresas');
+delete process.env.SOCIAL_EMPRESAS;
+check((await req2('GET', `/api/tenants/${demo.id}/social`, demo.dono)).status === 403, 'tirando a empresa da lista (ou a variável), a conexão some para ela');
+
 srv2.close();
 
 check(saidas.length === 0, 'nenhuma chamada saiu para lugar nenhum além da Meta e da IA simuladas');

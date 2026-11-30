@@ -413,8 +413,13 @@ export const configSocial = () => ({
   cifra: cifraPronta(),
   verificacao: !!process.env.META_VERIFY_TOKEN,
 });
-/** Por enquanto só o administrador da plataforma vê e usa as conexões (SOCIAL_PUBLICO=1 abre para os donos das empresas). */
-const liberado = (user) => !!user && (user.admin || (process.env.SOCIAL_PUBLICO === '1' && pode(user, 'conexoes')));
+/**
+ * Quem vê e usa as conexões: o administrador da plataforma sempre. O dono de uma empresa só quando
+ * SOCIAL_PUBLICO=1 (abre para todas) ou quando a empresa está na lista SOCIAL_EMPRESAS (ex.: "2,5"),
+ * usada para a empresa de demonstração da análise da Meta, sem abrir para os clientes.
+ */
+const empresaLiberada = (tenantId) => String(process.env.SOCIAL_EMPRESAS || '').split(/[\s,;]+/).filter(Boolean).includes(String(tenantId));
+const liberado = (user, tenantId) => !!user && (user.admin || (pode(user, 'conexoes') && (process.env.SOCIAL_PUBLICO === '1' || empresaLiberada(tenantId))));
 
 // --- selo assinado do login (diz de qual empresa é a conexão; vale 10 minutos e só uma vez)
 const chaveSelo = () => crypto.createHash('sha256').update('ava-social-state:' + (process.env.SOCIAL_TOKEN_KEY || '')).digest();
@@ -552,7 +557,9 @@ const contaPublica = (c) => ({
 
 export function socialRouter(canSee) {
   const r = express.Router();
-  const barra = (req, res, next) => (liberado(req.user) ? next() : res.status(403).json({ erro: 'As conexões com Instagram e Facebook ainda não estão liberadas para a sua empresa.' }));
+  // A empresa de destino vem da rota (/tenants/:id/...) ou da conta (/social/contas/:cid).
+  const empresaDaRota = (req) => req.params.id ?? (req.params.cid ? db.prepare('SELECT tenant_id FROM social_contas WHERE id = ?').get(Number(req.params.cid))?.tenant_id : null);
+  const barra = (req, res, next) => (liberado(req.user, empresaDaRota(req)) ? next() : res.status(403).json({ erro: 'As conexões com Instagram e Facebook ainda não estão liberadas para a sua empresa.' }));
   const daConta = (req, res) => {
     const c = db.prepare('SELECT * FROM social_contas WHERE id = ?').get(Number(req.params.cid));
     if (!c || !canSee(req, c.tenant_id)) { res.sendStatus(404); return null; }
