@@ -41,6 +41,7 @@ const botao = (href, txt, cor = '#12D8C4', txtCor = '#0E1B2E') => `<a href="${hr
 const emailHtml = (miolo) => `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.55;color:#1d2433;max-width:600px">
 <div style="background:#0E1B2E;color:#fff;padding:18px 22px;border-radius:12px 12px 0 0;font-weight:700">Grupo Avantte · Diagnóstico empresarial</div>
 <div style="border:1px solid #E6EBF2;border-top:0;padding:22px;border-radius:0 0 12px 12px">${miolo}</div>
+<p style="font-size:13px;color:#46546B;margin:14px 0 4px">📲 Conteúdo de gestão toda semana: <a href="https://www.instagram.com/grupo.avantte/" style="color:#0A8F82;font-weight:700">siga @grupo.avantte no Instagram</a></p>
 <p style="font-size:12px;color:#8A94A6">AVANTTE ASSESSORIA EMPRESARIAL LTDA · contato@grupoavantte.com.br</p></div>`;
 
 /** E-mail do relatório liberado, com o PDF anexo. */
@@ -409,7 +410,8 @@ ${amostra && !pago ? `<section class="sec"><div class="eyebrow">Amostra do relat
     ? `<a class="btn" href="/diagnostico/relatorio/${diag.token}">Ver o relatório completo</a><p style="margin-top:12px"><a href="/diagnostico/agendar/${diag.token}">Agendar a reunião do plano de ação →</a></p>`
     : `<p style="color:#46546B;margin-bottom:4px">Relatório completo + plano de ação</p><div style="font-family:Sora,Inter,sans-serif;font-weight:800;font-size:40px;color:#0E1B2E">${brl(diag.valor)}</div>
 <p style="font-size:13px;color:#0A8F82;font-weight:600;margin:4px 0">Valor 100% abatido se você contratar a consultoria em até 30 dias.</p><p style="font-size:13px;color:#46546B">Pix, boleto ou cartão. Liberado assim que o pagamento for confirmado.</p>
-<form method="post" action="/diagnostico/pagar/${diag.token}"><button class="btn" style="width:100%;margin-top:8px">Liberar meu relatório completo</button></form>`}</div></div></div></section>`;
+<form method="post" action="/diagnostico/pagar/${diag.token}"><button class="btn" style="width:100%;margin-top:8px">Liberar meu relatório completo</button></form>`}</div></div></div></section>
+<section class="sec"><div class="card" style="display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between"><div><b>Quer melhorar essas notas?</b><div style="font-size:14px;color:#46546B">Toda semana, dicas práticas de gestão para empresas como a ${esc(d.empresa)}.</div></div><a class="btn" href="https://www.instagram.com/grupo.avantte/" target="_blank" rel="noopener" onclick="try{fbq&&fbq('trackCustom','SeguirInstagram')}catch(e){}">Siga @grupo.avantte</a></div></section>`;
     return h.pagina({ rota: `/diagnostico/resultado/${diag.token}`, titulo: `Diagnóstico de ${d.empresa} | Grupo Avantte`, descricao: 'Resultado do diagnóstico empresarial.', corpo, noindex: true });
   }
 

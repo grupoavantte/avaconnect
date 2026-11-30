@@ -196,14 +196,14 @@ export function partirTexto(texto, max = 900) {
   return out;
 }
 
-async function postar(conta, destinatarioId, message) {
+async function postar(conta, destinatarioId, message, recipient = null) {
   let res; let token;
   try { token = tokenDaConta(conta); }
   catch (e) { await marcarErro(conta, 'Não consegui abrir o acesso guardado (a chave de cifra mudou ou falta).'); return { ok: false, erro: e.message }; }
   try {
     res = await fetch(`${apiDaConta(conta)}/me/messages`, {
       method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
-      body: JSON.stringify({ recipient: { id: destinatarioId }, ...(conta.rede === 'facebook' ? { messaging_type: 'RESPONSE' } : {}), message }),
+      body: JSON.stringify({ recipient: recipient || { id: destinatarioId }, ...(conta.rede === 'facebook' && !recipient ? { messaging_type: 'RESPONSE' } : {}), message }),
     });
   } catch (e) { console.error('[meta] sem conexão ao enviar', e.message); return { ok: false, erro: e.message }; }
   const data = await res.json().catch(() => ({}));
@@ -311,9 +311,62 @@ async function tratarMensagem(conta, ev) {
   }
 }
 
+// ---------- Comentários com palavra-chave ("Comente DIAGNÓSTICO") ----------
+// Quem comenta a palavra recebe a mensagem no Direct (resposta privada da Meta) e uma resposta pública curta.
+const semAcento = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const GRUPO_URL = () => (process.env.GRUPO_URL || 'https://grupoavantte.com.br').replace(/\/$/, '');
+function gatilhosPadrao(conta) {
+  const t = db.prepare('SELECT nome FROM tenants WHERE id = ?').get(conta.tenant_id);
+  if (!/^avantte/i.test(t?.nome || '')) return [];
+  const utm = `utm_source=${conta.rede}&utm_medium=comentario&utm_campaign=comente_diagnostico`;
+  return [{
+    id: null, palavras: 'diagnostico',
+    resposta_publica: 'Te mandei no Direct! 📩',
+    instrucao: `Oi! Aqui está o Diagnóstico da Avantte: a IA avalia 10 áreas da sua gestão em cerca de 8 minutos e mostra onde a empresa está perdendo resultado.\n\n👉 ${GRUPO_URL()}/diagnostico?${utm}\n\nSiga @grupo.avantte para receber conteúdos de gestão toda semana.`,
+  }];
+}
+async function chamarGraph(conta, caminho, corpo) {
+  let token; try { token = tokenDaConta(conta); } catch (e) { return { ok: false, erro: e.message }; }
+  try {
+    const res = await fetch(`${apiDaConta(conta)}/${caminho}`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` }, body: JSON.stringify(corpo) });
+    const data = await res.json().catch(() => ({}));
+    return res.ok ? { ok: true, data } : { ok: false, erro: data?.error?.message || String(res.status) };
+  } catch (e) { return { ok: false, erro: e.message }; }
+}
+async function tratarComentario(conta, ev) {
+  if (!conta.responder_comentarios || !ev.comentarioId || !ev.texto || ev.respostaDe || ev.ao_vivo) return;
+  if (db.prepare('SELECT 1 FROM social_comentarios WHERE comentario_id = ?').get(ev.comentarioId)) return;
+  const texto = semAcento(ev.texto);
+  const proprios = db.prepare('SELECT * FROM social_gatilhos WHERE conta_id = ? AND ativo = 1 AND (post_id IS NULL OR post_id = ?)').all(conta.id, ev.postId || '');
+  const g = [...proprios, ...gatilhosPadrao(conta)].find((x) => String(x.palavras).split(',').map((p) => semAcento(p).trim()).filter(Boolean).some((p) => texto.includes(p)));
+  if (!g) return;
+  db.prepare('INSERT OR IGNORE INTO social_comentarios (comentario_id, tenant_id, conta_id, post_id, autor_id, autor_nome, texto, acao) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(ev.comentarioId, conta.tenant_id, conta.id, ev.postId || null, ev.autorId || null, ev.autorNome || null, ev.texto, 'gatilho');
+  const dm = await postar(conta, null, { text: partirTexto(g.instrucao)[0] }, { comment_id: ev.comentarioId });
+  let publica = null;
+  if (g.resposta_publica) {
+    publica = conta.rede === 'instagram'
+      ? await chamarGraph(conta, `${ev.comentarioId}/replies`, { message: g.resposta_publica })
+      : await chamarGraph(conta, `${ev.comentarioId}/comments`, { message: g.resposta_publica });
+  }
+  db.prepare('UPDATE social_comentarios SET resposta = ? WHERE comentario_id = ?').run(`DM: ${dm.ok ? 'enviada' : 'falhou ' + dm.erro}${publica ? ` · pública: ${publica.ok ? 'ok' : 'falhou'}` : ''}`, ev.comentarioId);
+  if (g.id) db.prepare('UPDATE social_gatilhos SET usos = usos + 1 WHERE id = ?').run(g.id);
+  // Quem comentou vira lead no CRM, com a origem da rede.
+  if (ev.autorId) {
+    const tenant = db.prepare('SELECT * FROM tenants WHERE id = ?').get(conta.tenant_id);
+    const chave = `${conta.rede === 'instagram' ? 'ig' : 'fb'}_${ev.autorId}`;
+    db.prepare('INSERT OR IGNORE INTO contacts (tenant_id, telefone, nome) VALUES (?, ?, ?)').run(tenant.id, chave, ev.autorNome || null);
+    db.prepare('UPDATE contacts SET social_conta_id = ? WHERE tenant_id = ? AND telefone = ?').run(conta.id, tenant.id, chave);
+    const contact = db.prepare('SELECT * FROM contacts WHERE tenant_id = ? AND telefone = ?').get(tenant.id, chave);
+    const lead = garantirLead(tenant, contact, null);
+    db.prepare("UPDATE leads SET origem = ?, interesse = COALESCE(interesse, ?) WHERE id = ?").run(conta.rede, 'Comentou pedindo o diagnóstico', lead.id);
+    logActivity(tenant.id, lead.id, `💬 Comentou "${String(ev.texto).slice(0, 80)}" no ${NOME_REDE[conta.rede]}${ev.autorNome ? ` (@${ev.autorNome})` : ''}. ${dm.ok ? 'Link enviado no Direct.' : 'Não consegui mandar no Direct: ' + dm.erro}`, { autor: 'sistema' });
+  }
+}
+
 /**
  * Processa os eventos de contas conectadas: mensagens e botões entram no atendimento da IA.
- * Comentários e menções ainda não são tratados (etapa 2d). Eventos de contas não conectadas são descartados.
+ * Comentários com palavra-chave recebem a mensagem no Direct; menções ainda não são tratadas. Eventos de contas não conectadas são descartados.
  */
 export async function processarEventos(eventos) {
   const r = { recebidos: eventos.length, deContasConectadas: 0, descartados: 0, atendidos: 0 };
@@ -325,6 +378,10 @@ export async function processarEventos(eventos) {
     if (e.tipo === 'mensagem' || e.tipo === 'botao') {
       r.atendidos++;
       tarefas.push(emFila(`${conta.id}:${e.de}`, () => tratarMensagem(conta, e)).catch((err) => console.error('[meta] erro ao atender:', err.message)));
+    }
+    if (e.tipo === 'comentario') {
+      r.atendidos++;
+      tarefas.push(tratarComentario(conta, e).catch((err) => console.error('[meta] erro no comentário:', err.message)));
     }
   }
   await Promise.all(tarefas);
