@@ -124,7 +124,9 @@ export function parseWebhook(body) {
         const md = m[m.type] || {};
         out.push({ phoneNumberId, from: m.from, nome: nomes[m.from], waId: m.id, texto, tipo: m.type,
           mediaId: md.id || null, mime: md.mime_type || null, legenda: md.caption || null, nomeArquivo: md.filename || null,
-          local: m.type === 'location' ? m.location : null });
+          local: m.type === 'location' ? m.location : null,
+          // Clique em anúncio para WhatsApp: a Meta manda o anúncio de origem.
+          anuncio: m.referral ? { id: m.referral.source_id || null, tipo: m.referral.source_type || null, titulo: m.referral.headline || null, texto: (m.referral.body || '').slice(0, 300) || null, url: m.referral.source_url || null } : null });
       }
     }
   }

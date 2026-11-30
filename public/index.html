@@ -480,7 +480,7 @@ function dueBadge(d) {
   const label = day < t ? 'Atrasada' : day === t ? 'Hoje' : new Date(day + 'T12:00').toLocaleDateString('pt-BR', { day:'2-digit', month:'2-digit' });
   return `<span class="due ${cls}">⏰ ${label}${d.length > 10 ? ' ' + d.slice(11, 16) : ''}</span>`;
 }
-const ORIGEM = { whatsapp: 'WhatsApp', manual: 'Manual', simulador: 'Simulador', site: 'Chat do site', formulario: 'Formulário do site', email: 'E-mail' };
+const ORIGEM = { whatsapp: 'WhatsApp', manual: 'Manual', simulador: 'Simulador', site: 'Chat do site', formulario: 'Formulário do site', email: 'E-mail', anuncio: '📣 Anúncio', instagram: 'Instagram', facebook: 'Facebook' };
 const CANAL = { whatsapp: '💬 WhatsApp', simulador: '🧪 Simulador', site: '🌐 Chat do site', email: '✉️ E-mail', formulario: '📝 Formulário' };
 let CRM_Q = '';
 

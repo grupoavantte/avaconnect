@@ -13,7 +13,7 @@ import { generateReply } from './ai.js';
 import { sendText } from './whatsapp.js';
 import { getDiagnosticoAtivo, iniciarDiagnostico, responderDiagnostico, formatarPergunta, contextoClienteIA, upsertLeadDiagnostico } from './diagnostico.js';
 import { concluirDiagnostico } from './funil.js';
-import { executarFerramentaVendas, contextoVendas, agendarReengajamento, agendarEm, aprovarProposta } from './vendas.js';
+import { executarFerramentaVendas, contextoVendas, agendarReengajamento, agendarEm, aprovarProposta, garantirLead } from './vendas.js';
 import { executarFerramentaLoja } from './loja.js';
 import { sendImage, sendMedia } from './whatsapp.js';
 import { efetivo, efetivoDoContato, getAgente, numeroPorPhoneId } from './agents.js';
@@ -169,6 +169,23 @@ export async function handleIncoming(tenantBase, { telefone, nome, texto, waId =
   }
   const { conv } = openConversation(tenant, contact, canal, { agentId: tenant._agent_id ?? null, numeroId: tenant._numero_id ?? null });
   if (canal === 'whatsapp' || canal === 'simulador') marcarOrigem(tenant, contact, conv, texto); // link de campanha (frase pronta por canal)
+  // Todo contato real entra no CRM já na primeira mensagem (antes dependia da IA registrar o lead).
+  if (canal !== 'simulador') {
+    try {
+      const novoLead = !db.prepare('SELECT 1 FROM leads WHERE tenant_id = ? AND contact_id = ?').get(tenant.id, contact.id);
+      const lead = garantirLead(tenant, contact, conv);
+      const ad = entrada?.anuncio;
+      if (lead && ad) {
+        db.prepare("UPDATE leads SET origem = 'anuncio', resumo = COALESCE(resumo, ?) WHERE id = ? AND (origem IS NULL OR origem != 'anuncio')")
+          .run(`Veio do anúncio${ad.titulo ? ` "${ad.titulo}"` : ''}`, lead.id);
+        if (novoLead || !db.prepare("SELECT 1 FROM activities WHERE lead_id = ? AND descricao LIKE '📣 Chegou pelo anúncio%'").get(lead.id))
+          logActivity(tenant.id, lead.id, `📣 Chegou pelo anúncio${ad.titulo ? ` "${ad.titulo}"` : ''}${ad.id ? ` (id ${ad.id})` : ''}${ad.tipo ? ` · ${ad.tipo}` : ''}`, { autor: 'sistema' });
+      } else if (lead && novoLead) {
+        if (canal !== 'whatsapp') db.prepare('UPDATE leads SET origem = ? WHERE id = ?').run(canal, lead.id);
+        logActivity(tenant.id, lead.id, `Novo contato pelo ${({ whatsapp: 'WhatsApp', site: 'chat do site', email: 'e-mail', instagram: 'Instagram', facebook: 'Facebook' })[canal] || canal}`, { autor: 'sistema' });
+      }
+    } catch (e) { console.error('[crm] lead automático', e.message); }
+  }
   // Conversa em andamento continua com o agente que começou (salvo se o simulador pediu outro).
   if (!agentId && conv.agent_id && conv.agent_id !== tenant._agent_id && getAgente(conv.agent_id)?.ativo) {
     tenant = efetivo(tenantBase, { numero, agent: getAgente(conv.agent_id) });
