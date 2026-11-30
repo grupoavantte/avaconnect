@@ -26,7 +26,7 @@ addCols('tenants', [
 addCols('contacts', [['email', 'TEXT'], ['whatsapp_informado', 'TEXT'], ['vinculo_site_conv', 'INTEGER'], ['nome_confirmado', 'INTEGER NOT NULL DEFAULT 0']]);
 addCols('usage', [['conversas_canais', 'INTEGER NOT NULL DEFAULT 0']]);
 
-export const CANAIS_EXTRAS = ['site', 'formulario', 'email', 'instagram', 'facebook'];
+export const CANAIS_EXTRAS = ['site', 'formulario', 'email']; // Instagram e Facebook contam no limite de conversas do plano, junto com o WhatsApp
 export const NOME_CANAL = { whatsapp: 'WhatsApp', simulador: 'Simulador', site: 'Chat do site', formulario: 'Formulário', email: 'E-mail', instagram: 'Instagram', facebook: 'Facebook' };
 
 export function tokenCanal(tenant) {
@@ -79,7 +79,7 @@ export function contextoCanal(canal, contact) {
   return partes.join(' ');
 }
 
-/** Contagem de uso: conversas de site, formulário e e-mail não consomem o limite de conversas de WhatsApp do plano. */
+/** Contagem de uso: conversas de site, formulário e e-mail não consomem o limite de conversas do plano; WhatsApp, Instagram e Facebook consomem. */
 export function contarConversa(tenantId, canal) {
   bumpUsage(tenantId, CANAIS_EXTRAS.includes(canal) ? 'conversas_canais' : 'conversas');
 }

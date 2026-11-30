@@ -36,7 +36,7 @@ function openConversation(tenant, contact, canal, { agentId = null, numeroId = n
   if (atual) return { conv: atual, nova: false };
   const r = db.prepare('INSERT INTO conversations (tenant_id, contact_id, canal, agent_id, numero_id) VALUES (?, ?, ?, ?, ?)')
     .run(tenant.id, contact.id, canal, agentId, numeroId);
-  contarConversa(tenant.id, canal); // site, formulário e e-mail não consomem o limite de conversas de WhatsApp
+  contarConversa(tenant.id, canal); // site, formulário e e-mail não consomem o limite de conversas do plano
   return { conv: db.prepare('SELECT * FROM conversations WHERE id = ?').get(r.lastInsertRowid), nova: true };
 }
 

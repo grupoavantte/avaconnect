@@ -1470,7 +1470,7 @@ async function cfgCanais() {
   const c = await api(`/tenants/${TENANT.id}/canais`); const edit = ME.pode.configurar;
   const bloco = (id, txt) => `<div style="position:relative"><pre id="${id}" style="white-space:pre-wrap;word-break:break-all;background:var(--bg,#F5F7FB);border:1px solid var(--line,#E3E8F0);border-radius:10px;padding:12px 84px 12px 12px;font-size:12.5px;margin:8px 0 0">${esc(txt)}</pre>
     <button class="btn small" data-copia="${id}" style="position:absolute;top:6px;right:6px">Copiar</button></div>`;
-  $('#cbody').innerHTML = `<p class="muted" style="margin:0 0 12px">Todos os contatos caem na mesma caixa de entrada e no CRM, com a origem marcada. Conversas do site e do e-mail não consomem o limite de conversas de WhatsApp do plano (este mês: ${c.uso_mes}).</p>
+  $('#cbody').innerHTML = `<p class="muted" style="margin:0 0 12px">Todos os contatos caem na mesma caixa de entrada e no CRM, com a origem marcada. Conversas do site, do formulário e do e-mail não consomem o limite de conversas do plano (este mês: ${c.uso_mes}). Instagram e Messenger contam junto com o WhatsApp.</p>
   <div class="grid" style="grid-template-columns:1fr 1fr;gap:14px">
     <div class="card pad"><b style="font-size:15px">🌐 Chat no site</b>
       <p class="muted" style="margin:4px 0 0">Um balão da sua assistente no canto do seu site. A IA atende ali mesmo e, quando a pessoa deixa o WhatsApp, oferece continuar por lá. O que o atendente responder no painel aparece no balão.</p>
@@ -1804,7 +1804,7 @@ function ligarSocial(root, aoMudar) {
 
 async function cfgConexoes() {
   const [cx, nums, ags, meta, rc, soc] = await Promise.all([api(`/tenants/${TENANT.id}/conexoes`), api(`/tenants/${TENANT.id}/numbers`), api(`/tenants/${TENANT.id}/agents`), metaCfg(),
-    api(`/tenants/${TENANT.id}/recebimento`).catch(() => null), ME.admin ? api(`/tenants/${TENANT.id}/social`).catch(() => null) : null]);
+    api(`/tenants/${TENANT.id}/recebimento`).catch(() => null), api(`/tenants/${TENANT.id}/social`).catch(() => null)]);
   const edit = ME.pode.conexoes;
   const status = (s) => !s ? '<span class="pill">não testado</span>' : s === 'ok' ? '<span class="pill ativo">conectado</span>' : `<span class="pill humano" title="${esc(s)}">erro</span>`;
   $('#cbody').innerHTML = `<div class="card pad" style="margin-bottom:14px"><div class="row"><b style="font-size:15px;margin-right:auto">WhatsApp (API oficial da Meta)</b></div>

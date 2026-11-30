@@ -178,7 +178,7 @@ check(rDup.atendidos === 1 && claude.length === nClaude && meta.length === nMeta
 
 // --- uso do plano
 const uso = db.prepare('SELECT conversas, conversas_canais FROM usage WHERE tenant_id = ?').get(tid);
-check(uso.conversas_canais === 1 && !uso.conversas, 'conversa do Instagram não consome o limite de conversas do WhatsApp');
+check(uso.conversas === 1 && !uso.conversas_canais, 'conversa do Instagram conta no limite de conversas do plano, junto com o WhatsApp');
 
 // --- qualifica e leva para o CRM
 fila.push(usa('registrar_lead', { nome: 'Maria Teste', interesse: 'caixas de papelão', etapa: 'qualificado', resumo: 'quer preço de 500 caixas' }), fala('Prazer, Maria! Quantas caixas você precisa?'));
@@ -489,6 +489,40 @@ falhaAssinar = false;
 delete process.env.META_FB_CONFIG_ID;
 paginasFb = [{ id: 'PAG_A', name: 'Página A', access_token: 'tok-pag-a' }];
 check(new URL(await conectarUrl('facebook')).searchParams.get('scope').includes('pages_messaging'), 'sem a configuração, o login antigo do Facebook continua igual');
+
+
+// --- Todos os planos podem conectar (quando a chave SOCIAL_PUBLICO estiver ligada); o administrador sempre vê
+const porPlano = {};
+for (const plano of ['essencial', 'profissional', 'premium']) {
+  const id = db.prepare("INSERT INTO tenants (nome, plano, painel_token) VALUES (?, ?, ?)").run('Empresa ' + plano, plano, 'tk-plano-' + plano).lastInsertRowid;
+  porPlano[plano] = { id, dono: { admin: false, papel: 'dono', tenantId: id, userId: 100 + id } };
+}
+delete process.env.SOCIAL_PUBLICO;
+let todosBloqueados = true;
+for (const p of Object.values(porPlano)) todosBloqueados = todosBloqueados && (await req2('GET', `/api/tenants/${p.id}/social`, p.dono)).status === 403 && (await req2('GET', `/api/tenants/${p.id}/social`, ADM)).status === 200;
+check(todosBloqueados, 'com a chave SOCIAL_PUBLICO desligada, nenhum dono vê (de nenhum plano) e o administrador continua vendo');
+process.env.SOCIAL_PUBLICO = '1';
+let todosLiberados = true; let conectaTodos = true;
+for (const p of Object.values(porPlano)) {
+  todosLiberados = todosLiberados && (await req2('GET', `/api/tenants/${p.id}/social`, p.dono)).status === 200;
+  const c = await req2('POST', `/api/tenants/${p.id}/social/conectar/facebook`, p.dono);
+  conectaTodos = conectaTodos && c.status === 200 && (await c.json()).url.includes('config_id') === !!process.env.META_FB_CONFIG_ID;
+}
+check(todosLiberados && conectaTodos, 'com a chave ligada, o dono do Essencial, do Profissional e do Premium vê e conecta');
+check((await req2('GET', `/api/tenants/${porPlano.essencial.id}/social`, porPlano.premium.dono)).status === 403, 'o dono de uma empresa não vê as conexões de outra, mesmo com a chave ligada');
+const atendente = { admin: false, papel: 'atendente', tenantId: porPlano.premium.id, userId: 999 };
+check((await req2('POST', `/api/tenants/${porPlano.premium.id}/social/conectar/facebook`, atendente)).status === 403, 'atendente não conecta redes sociais (só o dono)');
+delete process.env.SOCIAL_PUBLICO;
+
+
+// --- Limite de conversas do plano vale também para o Instagram
+const tLim = db.prepare("INSERT INTO tenants (nome, plano, painel_token) VALUES ('Empresa Limite', 'essencial', 'tk-limite')").run().lastInsertRowid;
+db.prepare("INSERT INTO social_contas (tenant_id, rede, conta_id, token) VALUES (?, 'instagram', 'IG_LIMITE', 'token-limite')").run(tLim);
+db.prepare('INSERT INTO usage (tenant_id, mes, conversas) VALUES (?, ?, ?)').run(tLim, new Date().toISOString().slice(0, 7), 501); // essencial = 500 por mês
+const nClaudeLim = claude.length; const nMetaLim = meta.length;
+const rLim = await manda({ object: 'instagram', entry: [{ id: 'IG_LIMITE', messaging: [{ sender: { id: 'IGSID_LIM' }, recipient: { id: 'IG_LIMITE' }, timestamp: 1, message: { mid: 'mid_lim1', text: 'Quero saber mais' } }] }] });
+check(rLim.atendidos === 1 && claude.length === nClaudeLim && meta.length === nMetaLim + 1 && meta.at(-1).body.message.text.includes('atendente'), 'passou do limite de conversas do plano: o Instagram não gasta IA e avisa que um atendente responde');
+check(db.prepare("SELECT status, motivo_transbordo FROM conversations WHERE contact_id = (SELECT id FROM contacts WHERE telefone = 'ig_IGSID_LIM')").get()?.motivo_transbordo === 'Limite do plano atingido', 'a conversa vai para a equipe com o motivo "Limite do plano atingido"');
 
 srv2.close();
 
