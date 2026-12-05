@@ -20,6 +20,7 @@ import { efetivo, efetivoDoContato, getAgente, numeroPorPhoneId } from './agents
 import { telefonesAprovadores } from './auth.js';
 import { prepararEntrada, salvarMidia, midiasDaConversa } from './midia.js';
 import { eventoMetaBg } from './rastreio.js';
+import { atribuirIndicacao, codigoNoTexto } from './parceiros.js';
 
 const NOVA_CONVERSA_HORAS = 24;
 
@@ -175,6 +176,8 @@ export async function handleIncoming(tenantBase, { telefone, nome, texto, waId =
     try {
       const novoLead = !db.prepare('SELECT 1 FROM leads WHERE tenant_id = ? AND contact_id = ?').get(tenant.id, contact.id);
       const lead = garantirLead(tenant, contact, conv);
+      // "Indicação: <codigo>" na primeira mensagem (link de WhatsApp do painel do parceiro).
+      if (lead && canal === 'whatsapp' && /^avantte/i.test(tenant.nome || '')) { const cod = codigoNoTexto(texto); if (cod) atribuirIndicacao({ tenantId: tenant.id, leadId: lead.id, codigo: cod, origem: 'WhatsApp' }); }
       const ad = entrada?.anuncio;
       if (lead && ad) {
         db.prepare("UPDATE leads SET origem = 'anuncio', resumo = COALESCE(resumo, ?) WHERE id = ? AND (origem IS NULL OR origem != 'anuncio')")

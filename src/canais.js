@@ -9,6 +9,7 @@ import { enviarModelo, textoModelo, avisarEquipe } from './modelos.js';
 import { sendEmail } from './email.js';
 import { publicUrl } from './payments.js';
 import { eventoMetaBg, contextoReq } from './rastreio.js';
+import { atribuirIndicacao, codigoDaRequisicao } from './parceiros.js';
 
 // ---------- Estrutura ----------
 const cols = (t) => db.prepare(`PRAGMA table_info(${t})`).all().map((c) => c.name);
@@ -398,6 +399,9 @@ export function rotasCanais(app) {
         eventoMetaBg({ site: /grupoavantte/.test(String(ctx.url || '')) ? 'grupo' : 'ava', evento: 'Lead', eventId: body._eid, telefone: body.whatsapp || body.telefone,
           email: body.email, nome: body.nome, ctx, dados: { content_name: body.produto || body.origem || 'Formulário do site' } });
       }
+      // Formulário vindo do link de um parceiro (UTM ou cookie de 90 dias) vira indicação dele.
+      if (/^avantte/i.test(t.nome || '') && r?.lead_id && !/^parceiros/.test(String(body.origem || '')))
+        atribuirIndicacao({ tenantId: t.id, leadId: r.lead_id, codigo: codigoDaRequisicao(req, body), origem: 'formulário', empresa: body.empresa || null });
       if (querJson) return res.json(r);
       if (/^https?:\/\//.test(body._next || body._redirect || '')) return res.redirect(303, voltar);
       res.type('html').send(paginaObrigado(t, voltar));

@@ -1,4 +1,5 @@
 // Funil do diagnóstico: conclusão → cobrança → pagamento → relatório → follow-up D+1 (consultoria).
+import { comissaoDiagnostico } from './parceiros.js';
 import { db, logActivity } from './db.js';
 import { sendText, sendTemplate } from './whatsapp.js';
 import { criarCobrancaDiagnostico, publicUrl } from './payments.js';
@@ -41,6 +42,7 @@ export async function confirmarPagamento(diag) {
   if (!diag || diag.status === 'pago') return { jaPago: true };
   if (diag.status !== 'aguardando_pagamento') return { ignorado: diag.status };
   db.prepare("UPDATE diagnostics SET status = 'pago', pago_em = datetime('now') WHERE id = ?").run(diag.id);
+  comissaoDiagnostico(diag); // cliente indicado por parceiro gera a comissão sozinho
   const tenant = db.prepare('SELECT * FROM tenants WHERE id = ?').get(diag.tenant_id);
   const contact = db.prepare('SELECT * FROM contacts WHERE id = ?').get(diag.contact_id);
   const conv = diag.conversation_id ? db.prepare('SELECT * FROM conversations WHERE id = ?').get(diag.conversation_id) : null;
