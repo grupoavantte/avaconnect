@@ -15,6 +15,7 @@ import { SOLUCOES } from './solucoes.js';
 import { PRODUTOS_AVA, FRENTES, REDIRECIONA } from './servicos.js';
 import { tokenFormAvantte, tokenChatAvantte } from '../canais.js';
 import { pixelHead } from '../pixel.js';
+import { verificacao, tagGoogle, pixelGrupo } from '../rastreio.js';
 import { criarDiagnosticoWeb } from './diagnostico-web.js';
 
 const HOSTS = () => (process.env.GRUPO_HOSTS || 'grupoavantte.com.br,www.grupoavantte.com.br').split(',').map((h) => h.trim().toLowerCase()).filter(Boolean);
@@ -66,20 +67,19 @@ const ORG = () => ({ '@type': 'Organization', '@id': `${BASE()}/#org`, name: 'Gr
 function pagina({ rota, titulo, descricao, corpo, schema = [], noindex = false, produto = '' }) {
   const url = `${BASE()}${rota === '/' ? '/' : rota}`;
   const chat = tokenChatAvantte();
-  const gsc = process.env.GRUPO_GOOGLE_VERIFICATION; const bing = process.env.GRUPO_BING_VERIFICATION; const ga = (process.env.GRUPO_GA4_ID || '').replace(/[^A-Z0-9-]/gi, '');
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(titulo.length > 65 ? titulo.replace(/ \| Grupo Avantte$/, '') : titulo)}</title><meta name="description" content="${esc(descricao)}"><link rel="canonical" href="${esc(url)}">
 <meta name="robots" content="${noindex ? 'noindex,follow' : 'index,follow,max-image-preview:large'}">
 <meta property="og:type" content="website"><meta property="og:locale" content="pt_BR"><meta property="og:site_name" content="Grupo Avantte">
 <meta property="og:title" content="${esc(titulo)}"><meta property="og:description" content="${esc(descricao)}"><meta property="og:url" content="${esc(url)}">
 <meta property="og:image" content="${BASE()}/g/og.png"><meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#0E1B2E">
-${gsc ? `<meta name="google-site-verification" content="${esc(gsc)}">` : ''}${bing ? `<meta name="msvalidate.01" content="${esc(bing)}">` : ''}
+${verificacao('grupo')}
 <link rel="icon" href="/g/favicon.ico" sizes="any"><link rel="icon" type="image/png" href="/g/favicon-32.png"><link rel="apple-touch-icon" href="/g/apple-touch-icon.png"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/g/site.css?v=${CSS_V}">
 ${ld({ '@graph': [ORG(), { '@type': 'WebSite', '@id': `${BASE()}/#site`, url: BASE(), name: 'Grupo Avantte', inLanguage: 'pt-BR', publisher: { '@id': `${BASE()}/#org` } }, ...schema] })}
-${ga ? `<script async src="https://www.googletagmanager.com/gtag/js?id=${ga}"></script><script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','${ga}');</script>` : ''}
-${noindex ? '' : pixelHead(produto)}
+${noindex ? '' : pixelHead(produto, pixelGrupo())}
+${tagGoogle('grupo')}
 </head><body>
 <header class="top"><nav class="nav" aria-label="Principal"><a class="logo" href="/">${LOGO}<span>avantte</span></a>
 <div class="links"><a href="/solucoes">Soluções</a><a href="/consultoria">Consultoria</a><a href="/ava-connect">AVA Connect</a><a href="/setores">Setores</a><a href="/sobre">Sobre</a><a class="btn" href="/diagnostico">Fazer diagnóstico</a></div></nav></header>
@@ -124,12 +124,12 @@ K.forEach(function(k){if(q.get(k))s[k]=q.get(k)});try{localStorage.setItem('avt_
 document.querySelectorAll('form.js-lead').forEach(function(f){K.forEach(function(k){if(f.elements[k]&&s[k])f.elements[k].value=s[k]});
 if(f.getAttribute('action').indexOf('/f/')!==0)return;
 f.addEventListener('submit',function(e){e.preventDefault();var m=f.querySelector('.msg'),b=f.querySelector('button[type=submit]');
-var d={};new FormData(f).forEach(function(v,k){d[k]=v});d.pagina=location.href;
+var d={};new FormData(f).forEach(function(v,k){d[k]=v});d.pagina=location.href;var eid='lead-'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);d._eid=eid;
 if(String(d.whatsapp||'').replace(/\\D/g,'').length<10){m.className='msg erro';m.textContent='Confira o WhatsApp com DDD.';return;}
 b.disabled=true;m.className='msg';m.textContent='Enviando...';
 fetch(f.getAttribute('action'),{method:'POST',headers:{'content-type':'application/json',accept:'application/json'},body:JSON.stringify(d)})
 .then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.erro||'erro');return j})})
-.then(function(){if(window.fbq)fbq('track','Lead',{content_name:f.dataset.origem});if(window.gtag)gtag('event','generate_lead',{form:f.dataset.origem});setTimeout(function(){location.href='/obrigado'},300)})
+.then(function(){if(window.avtLead)avtLead(f.dataset.origem,eid);setTimeout(function(){location.href='/obrigado'},300)})
 .catch(function(err){b.disabled=false;m.className='msg erro';m.textContent=err.message&&err.message!=='erro'?err.message:'Não conseguimos enviar agora. Tente de novo ou escreva para ${EMPRESA.email}.'})})});})();
 </script>`;
 

@@ -10,6 +10,7 @@ import { criarCobrancaDiagnostico } from '../payments.js';
 import { sendEmail } from '../email.js';
 import { enviarModelo } from '../modelos.js';
 import { normalizarTelefone } from '../canais.js';
+import { eventoMetaBg, contextoReq } from '../rastreio.js';
 import { sugerirHorarios, horariosLivres, agendarReuniao, rotuloHorario } from '../vendas.js';
 import { linksConvite } from '../agenda.js';
 import { AREAS, PERGUNTAS, visivel, notas as calcNotas, impacto as calcImpacto, nivel, NIVEL_NOME } from './diag/banco.js';
@@ -265,11 +266,11 @@ f.onsubmit=(e)=>{e.preventDefault();const d=Object.fromEntries(new FormData(f));
 for(const c of ['nome','empresa','email','whatsapp'])if(!String(d[c]||'').trim()){erro('Preencha todos os campos para começar.');return;}
 if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(d.email)){erro('Confira o e-mail.');return;}if(String(d.whatsapp).replace(/\\D/g,'').length<10){erro('Confira o WhatsApp com DDD.');return;}if(!d.consentimento){erro('Marque a autorização para receber o resultado por e-mail.');return;}
 erro('');const novo=!st.token;st.dados=d;salvar();qz.hidden=false;document.body.style.overflow='hidden';document.body.classList.add('qz-on');mostrar();
-if(novo){fetch('/diagnostico/iniciar',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({dados:d})}).then(x=>x.json()).then(j=>{if(j&&j.token){st.token=j.token;salvar();sync();}}).catch(()=>{});try{fbq&&fbq('track','Lead',{content_name:'Diagnóstico iniciado'})}catch(x){}}};
+if(novo){fetch('/diagnostico/iniciar',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({dados:d})}).then(x=>x.json()).then(j=>{if(j&&j.token){st.token=j.token;salvar();sync();try{window.avtLead&&avtLead('Diagnóstico iniciado','diag-ini-'+j.token)}catch(x){}}}).catch(()=>{});}};
 if(st.dados&&/[?&]continuar=1/.test(location.search)){history.replaceState(null,'','/diagnostico');f.requestSubmit?f.requestSubmit():f.onsubmit(new Event('submit'));}
 async function enviar(){$('.qz-card').hidden=true;$('.qz-fim').hidden=true;$('.qz-envio').hidden=false;$('.qz-barra i').style.width='100%';
 try{const x=await fetch('/diagnostico/enviar',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({dados:st.dados,respostas:st.r,token:st.token||null})});const j=await x.json();
-if(!x.ok)throw new Error(j.erro||'Falha');try{fbq&&fbq('track','CompleteRegistration',{content_name:'Diagnóstico concluído'})}catch(e){}try{localStorage.removeItem(K)}catch(e){}location.href=j.url;}
+if(!x.ok)throw new Error(j.erro||'Falha');try{var tk=String(j.url).split('/').pop();window.fbq&&fbq('track','CompleteRegistration',{content_name:'Diagnóstico concluído'},{eventID:'diag-fim-'+tk});window.gtag&&gtag('event','sign_up',{method:'diagnostico'})}catch(e){}try{localStorage.removeItem(K)}catch(e){}location.href=j.url;}
 catch(e){$('.qz-envio').innerHTML='<h2>Não conseguimos salvar agora.</h2><p>'+e.message+'. Suas respostas estão guardadas.</p><button class="btn" onclick="location.reload()">Tentar de novo</button>';}}})();</script>`;
     return h.pagina({ rota: '/diagnostico', titulo: 'Diagnóstico empresarial com IA, grátis | Grupo Avantte',
       descricao: `Uma consultoria prévia feita por IA: ${AREAS.length} áreas da gestão, impacto estimado por ano e o parecer da área mais crítica. Grátis, em cerca de 8 minutos.`,
@@ -313,6 +314,7 @@ catch(e){$('.qz-envio').innerHTML='<h2>Não conseguimos salvar agora.</h2><p>'+e
     if (lead) logActivity(t.id, lead.id, `Começou o diagnóstico no site (${empresa}). Se não terminar, recebe lembrete em 1 hora com o link para continuar.`, { autor: 'sistema' });
     agendarRetomadaDiag(porToken(token).id, 1, 1);
     res.json({ token });
+    eventoMetaBg({ site: 'grupo', evento: 'Lead', eventId: `diag-ini-${token}`, telefone: dados.whatsapp, email, nome: c.nome, ctx: contextoReq(req), dados: { content_name: 'Diagnóstico iniciado' } });
   }
 
   // Progresso salvo no servidor: permite continuar em outro aparelho pelo link do lembrete.
@@ -375,6 +377,7 @@ catch(e){$('.qz-envio').innerHTML='<h2>Não conseguimos salvar agora.</h2><p>'+e
     db.prepare("UPDATE leads SET origem = 'site', empresa = COALESCE(empresa, ?), email = COALESCE(email, ?) WHERE id = ?").run(empresa, email, lead.id);
     logActivity(t.id, lead.id, `Fez o diagnóstico no site: ${empresa}, nota ${geral}/100${imp.total ? `, impacto estimado ${reais(imp.total)} por ano` : ''}. Resultado grátis enviado por e-mail.`, { autor: 'sistema' });
     res.json({ url: `/diagnostico/resultado/${token}` });
+    eventoMetaBg({ site: 'grupo', evento: 'CompleteRegistration', eventId: `diag-fim-${token}`, telefone: dados.whatsapp, email, nome: c.nome, ctx: contextoReq(req), dados: { content_name: 'Diagnóstico concluído' } });
     agendarLembreteDiag(porToken(token).id, 1, 24);
     // Em segundo plano: parecer da IA (vale para a amostra grátis e para o relatório pago) e e-mail do resultado.
     (async () => {

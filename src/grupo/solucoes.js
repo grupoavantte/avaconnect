@@ -56,4 +56,32 @@ export const SOLUCOES = [
     dores: ['Sensação de que algo está errado, sem saber o quê', 'Consultorias caras antes mesmo de entender o problema', 'Prioridades confusas'],
     passos: [['Conversa com a AVA', 'Perguntas objetivas sobre vendas, financeiro, processos, pessoas e tecnologia.'], ['Nota, riscos e oportunidades', 'Resultado imediato e gratuito, área por área.'], ['Detalhamento opcional', 'O que causa cada risco, as melhorias e o plano de ação de 90 dias.']],
     p: ['consultoria'], faq: [['Quanto tempo leva?', 'Cerca de 8 minutos para responder. A nota sai na hora, na tela e por e-mail.'], ['O relatório é personalizado?', 'Sim, feito a partir das suas respostas.']] },
+
+  { slug: 'whatsapp-business-ou-ia-de-vendas', nome: 'WhatsApp Business x IA de vendas', t: 'WhatsApp Business gratuito ou IA de vendas? Compare | Grupo Avantte',
+    h1: 'WhatsApp Business gratuito ou IA de vendas: o que muda na prática',
+    sub: 'O aplicativo gratuito responde perguntas. Uma IA de vendas conduz o cliente até o pedido, a cobrança e o pós-venda, e registra tudo no CRM.',
+    dores: ['Respostas automáticas que não fecham venda', 'Conversas espalhadas em vários celulares', 'Ninguém sabe quantas vendas vieram do WhatsApp'],
+    passos: [['Aplicativo gratuito', 'Bom para mensagens de ausência, respostas rápidas e catálogo simples.'], ['IA de vendas', 'Qualifica, envia proposta e link de pagamento, agenda e faz o follow-up, com várias pessoas no mesmo número.'], ['Quando migrar', 'Quando o volume de conversas passa a se perder ou quando a venda depende de proposta, prazo ou agendamento.']],
+    p: ['talk'], faq: [['Perco meu número ao migrar?', 'Não. A implantação usa o número oficial da empresa.'], ['Funciona também no Instagram e no site?', 'Sim. As conversas de todos os canais caem no mesmo lugar.']] },
+
+  { slug: 'relogio-de-ponto-ou-ponto-facial', nome: 'Relógio de ponto x ponto facial', t: 'Relógio de ponto ou ponto por reconhecimento facial? | AVA Ponto',
+    h1: 'Relógio de ponto tradicional ou ponto por reconhecimento facial',
+    sub: 'Crachá, digital e papel abrem espaço para ponto batido por outra pessoa e para horas de conferência no fim do mês. O reconhecimento facial com IA identifica quem chegou.',
+    dores: ['Crachá emprestado e marcação feita pelo colega', 'Fechamento da folha conferido à mão', 'Equipe externa sem controle de jornada'],
+    passos: [['Relógio tradicional', 'Exige equipamento, manutenção e conferência manual dos registros.'], ['Ponto facial com IA', 'A IA reconhece o funcionário, registra a marcação e calcula horas extras e banco de horas.'], ['Equipe externa', 'Quem trabalha fora registra pelo próprio celular, com localização.']],
+    p: ['ponto'], faq: [['Precisa de crachá ou senha?', 'Não. O registro é feito pelo rosto.'], ['O espelho de ponto sai pronto?', 'Sim, com horas extras e banco de horas calculados.']] },
+
+  { slug: 'cobranca-manual-ou-cobranca-com-ia', nome: 'Cobrança manual x cobrança com IA', t: 'Cobrança manual ou cobrança com IA? Compare | AVA Cred',
+    h1: 'Cobrança manual ou cobrança com inteligência artificial',
+    sub: 'A cobrança manual depende de alguém lembrar, ligar e negociar. A IA lembra antes do vencimento, entende o motivo do atraso e negocia dentro das regras da empresa.',
+    dores: ['Boletos vencidos sem ninguém cobrar', 'Negociação diferente a cada atendente', 'Cliente bom perdido por cobrança agressiva'],
+    passos: [['Antes do vencimento', 'Lembretes com Pix e boleto pelo WhatsApp e por e-mail.'], ['Depois do atraso', 'A IA pergunta o motivo, resolve nota errada ou defeito e negocia dentro dos limites definidos.'], ['Antes de vender a prazo', 'A análise de crédito define limite, prazo e entrada para cada cliente.']],
+    p: ['cred'], faq: [['A IA pode oferecer desconto?', 'Só dentro dos limites que a empresa definir.'], ['O pagamento passa pela Avantte?', 'Não. O valor vai direto para a conta da empresa.']] },
+
+  { slug: 'agencia-de-marketing-ou-marketing-com-ia', nome: 'Agência x marketing com IA', t: 'Agência de marketing ou marketing operado por IA? | AVA Growth',
+    h1: 'Agência de marketing ou marketing operado por inteligência artificial',
+    sub: 'Relatório de cliques não paga as contas. No AVA Growth, a IA cria as peças e as campanhas, você aprova pelo WhatsApp e cada contato é medido até a venda.',
+    dores: ['Relatório bonito e poucos clientes', 'Demora para aprovar e publicar cada peça', 'Leads que chegam e ninguém atende'],
+    passos: [['A IA cria', 'Peças, textos, vídeos curtos e campanhas para as redes, o Google e o site.'], ['Você aprova', 'Nada vai ao ar sem o seu ok, aprovado pelo WhatsApp.'], ['Medido até a venda', 'Cada contato é atendido pela AVA e o custo por cliente fica visível.']],
+    p: ['growth', 'talk'], faq: [['Preciso ter equipe de marketing?', 'Não. A IA produz e você só aprova.'], ['A verba de anúncios fica com quem?', 'A verba é paga direto à plataforma de anúncios, na conta da sua empresa.']] },
 ];
