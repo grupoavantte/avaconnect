@@ -12,6 +12,7 @@ import { SETORES } from './setores.js';
 import { DESAFIOS } from './desafios.js';
 import { REGIOES } from './regioes.js';
 import { SOLUCOES } from './solucoes.js';
+import { PERGUNTAS } from './perguntas.js';
 import { PRODUTOS_AVA, FRENTES, REDIRECIONA } from './servicos.js';
 import { tokenFormAvantte, tokenChatAvantte } from '../canais.js';
 import { pixelHead } from '../pixel.js';
@@ -35,6 +36,7 @@ export const FAMILIAS = [
   { id: 'solucoes', titulo: 'Soluções', h1: 'Soluções AVA', desc: 'AVA Talk, AVA Cred, AVA Manager, AVA Growth e AVA Ponto: a IA do Grupo Avantte atendendo, vendendo, cobrando e organizando a sua empresa.', itens: PRODUTOS_AVA },
   { id: 'setores', titulo: 'Setores', h1: 'Consultoria e IA por setor', desc: 'Como a consultoria e a tecnologia AVA ajudam cada tipo de empresa.', itens: SETORES },
   { id: 'desafios', titulo: 'Desafios', h1: 'Desafios que resolvemos', desc: 'Os problemas mais comuns de quem dirige uma PME e como resolver cada um.', itens: DESAFIOS },
+  { id: 'perguntas', titulo: 'Perguntas', h1: 'Perguntas de quem dirige uma empresa', desc: 'Respostas diretas para as dúvidas mais comuns sobre atendimento, vendas, crédito, cobrança, equipe e uso de IA em pequenas e médias empresas.', itens: PERGUNTAS },
   { id: 'guias', titulo: 'Guias', h1: 'Guias e comparativos', desc: 'Comparativos e guias para decidir com clareza como usar IA e tecnologia na sua empresa.', itens: SOLUCOES },
   { id: 'regioes', titulo: 'Regiões', h1: 'Onde atendemos', desc: 'Atendimento online em todo o Brasil, com reuniões presenciais agendadas quando a implantação pede.', itens: REGIOES },
 ];
@@ -165,6 +167,29 @@ ${cta()}`;
   return pagina({ rota, titulo: item.t, descricao, corpo, schema, produto: prod });
 }
 
+
+// ---------- pergunta e resposta ----------
+// A resposta direta vem logo abaixo do título (o trecho que o Google e os assistentes de IA citam).
+function perguntaPage(fam, item) {
+  const rota = `/${fam.id}/${item.slug}`;
+  const irmaos = fam.itens.filter((i) => i.slug !== item.slug).slice(0, 6);
+  const guias = SOLUCOES.filter((g) => g.p.some((x) => item.p.includes(x))).slice(0, 3);
+  const descricao = item.resp.length > 155 ? `${item.resp.slice(0, 152).replace(/\s+\S*$/, '')}…` : item.resp;
+  const corpo = `<div class="top"><div class="crumbs"><a href="/">Início</a> › <a href="/${fam.id}">${fam.titulo}</a> › ${esc(item.nome)}</div>
+<div class="hero"><div><div class="eyebrow">Pergunta e resposta · Grupo Avantte</div><h1>${esc(item.h1)}</h1><p class="lead">${esc(item.resp)}</p>
+<div class="ctas"><a class="btn" href="#contato">Falar com um especialista</a><a class="btn-line" href="/diagnostico">Fazer o diagnóstico</a></div></div>
+<div id="contato">${formulario({ origem: `${fam.id}/${item.slug}`, titulo: 'Conte o seu caso', mensagem: '' })}</div></div></div>
+<section class="sec" style="max-width:860px">${item.blocos.map(([t, d]) => `<h2 style="font-size:24px">${esc(t)}</h2><p>${esc(d)}</p>`).join('')}</section>
+<section class="sec"><h2>O que entra em ação</h2>${produtos(item.p)}</section>
+<section class="sec" style="max-width:860px"><h2>Outras dúvidas sobre o tema</h2>${faqHtml(item.faq)}</section>
+<section class="sec"><h2 style="font-size:24px">Veja também</h2><div class="tags">${irmaos.map((i) => `<a href="/${fam.id}/${i.slug}">${esc(i.nome)}</a>`).join('')}${guias.map((g) => `<a href="/guias/${g.slug}">${esc(g.nome)}</a>`).join('')}</div></section>
+${cta()}`;
+  const schema = [crumbLd([['Início', '/'], [fam.titulo, `/${fam.id}`], [item.nome, rota]]), faqLd([[item.h1, item.resp], ...item.faq]),
+    { '@type': 'Article', headline: item.h1, description: item.resp, author: { '@id': `${BASE()}/#org` }, publisher: { '@id': `${BASE()}/#org` }, mainEntityOfPage: `${BASE()}${rota}`, inLanguage: 'pt-BR', dateModified: ATUALIZADO }];
+  const prod = item.p.includes('talk') ? 'AVA Talk' : item.p[0] === 'manager' ? 'AVA Manager' : item.p[0] === 'ponto' ? 'AVA Ponto' : item.p[0] === 'cred' ? 'AVA Cred' : 'Avantte Consultoria';
+  return pagina({ rota, titulo: item.t, descricao, corpo, schema, produto: prod });
+}
+
 function indice(fam) {
   const corpo = `<div class="top"><div class="hero" style="padding-bottom:56px"><div><div class="eyebrow">Grupo Avantte</div><h1>${esc(fam.h1)}</h1><p class="lead">${esc(fam.desc)}</p></div></div></div>
 <section class="sec"><div class="grid">${fam.itens.map((i) => `<a class="card" href="/${fam.id}/${i.slug}" style="text-decoration:none;color:#0E1B2E">${fam.id === 'solucoes' ? logoProd(i.logo, 48) : ''}<h3>${esc(i.nome)}</h3><p>${esc(i.h1)}</p></a>`).join('')}</div></section>${cta()}`;
@@ -271,6 +296,7 @@ ${produtos(['talk', 'cred', 'manager', 'growth', 'ponto'])}</section>
 <section class="sec" id="divisoes"><div class="eyebrow">Um grupo, duas divisões</div><h2>Quem pensa a gestão e quem constrói a tecnologia, trabalhando juntos.</h2>
 <div class="split"><a class="big card" href="/consultoria" style="color:#0E1B2E">${PRODUTOS.consultoria.svg}<h3>Avantte Consultoria e Assessoria</h3><p>Diagnóstico, plano e implantação: organizamos gestão, vendas, finanças e processos e acompanhamos até o resultado aparecer.</p><b style="color:#077468">Conhecer a consultoria →</b></a>
 <a class="big dark" href="/ava-connect" style="color:#fff">${PRODUTOS.talk.svg}<h3>AVA Connect</h3><p>A divisão de tecnologia do grupo. Desenvolve a AVA e as soluções que fazem o trabalho repetitivo da operação.</p><b style="color:#12D8C4">Conhecer a AVA Connect →</b></a></div></section>
+<section class="sec"><h2 style="font-size:24px">Perguntas de quem dirige uma empresa</h2><div class="tags">${PERGUNTAS.map((q) => `<a href="/perguntas/${q.slug}">${esc(q.h1)}</a>`).join('')}</div></section>
 <section class="sec" id="contato"><div class="duo"><div><div class="eyebrow">Fale com a gente</div><h2>Conte onde a sua empresa trava. A gente mostra o caminho.</h2>${faqHtml(HOME_FAQ)}</div>${formulario({ origem: 'home' })}</div></section>${cta('Comece pelo diagnóstico: descubra em 8 minutos onde a sua empresa trava.')}`;
   return pagina({ rota: '/', titulo: 'Grupo Avantte | Transformação de empresas com gestão e método',
     descricao: 'O Grupo Avantte transforma empresas: organiza gestão, vendas, crédito e caixa e implanta na operação, usando a inteligência artificial como ferramenta. Diagnóstico grátis.', corpo, schema: [faqLd(HOME_FAQ)] });
@@ -408,7 +434,7 @@ export function rotasGrupo(app) {
   for (const f of FAMILIAS) {
     const svc = f.id === 'solucoes';
     r.get(`/${f.id}`, html(() => (svc ? indiceProdutos() : indice(f))));
-    for (const i of f.itens) r.get(`/${f.id}/${i.slug}`, html(() => (svc ? produtoPage(i) : landing(f, i))));
+    for (const i of f.itens) r.get(`/${f.id}/${i.slug}`, html(() => (svc ? produtoPage(i) : f.id === 'perguntas' ? perguntaPage(f, i) : landing(f, i))));
   }
   r.get('/sitemap.xml', (_req, res) => res.type('application/xml').send(sitemap()));
   r.get('/robots.txt', (_req, res) => res.type('text/plain').send(robots()));
