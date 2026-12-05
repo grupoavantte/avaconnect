@@ -269,36 +269,34 @@ const HOME_FAQ = [['Vocês vendem software ou consultoria?', 'Vendemos transform
   ['Atendem empresas de todo o Brasil?', 'Sim. O atendimento é online para todo o país, com reuniões presenciais agendadas quando o projeto pede.']];
 
 const ANTES_DEPOIS = [
-  ['Vendas', 'As vendas dependem do dono e de quem está no balcão.', 'Um processo comercial que atende, acompanha e fecha todos os dias.'],
-  ['Crédito e cobrança', 'Prazo liberado no feeling e atraso descoberto tarde.', 'Regra clara para dar prazo e cobrança em dia, sem desgaste.'],
-  ['Caixa e números', 'O resultado só aparece no fim do mês, quando já não dá para corrigir.', 'Indicadores acompanhados toda semana e decisões tomadas com dados.'],
-  ['Equipe e rotina', 'Todo mundo apagando incêndio, e o dono no meio.', 'Papéis definidos, rotina organizada e o dono livre para crescer o negócio.']];
+  ['Vendas', 'Dependem do dono e do balcão.', 'Processo que atende e fecha todo dia.'],
+  ['Crédito e cobrança', 'Prazo no feeling, atraso descoberto tarde.', 'Regra clara para dar prazo e cobrança em dia.'],
+  ['Caixa e números', 'Resultado só no fim do mês.', 'Indicadores toda semana, decisões com dados.'],
+  ['Equipe e rotina', 'Todo mundo apagando incêndio.', 'Papéis definidos e o dono livre para crescer.']];
 
 const METODO = [
-  ['Diagnóstico', 'Uma consultoria prévia feita pela IA: em cerca de 8 minutos você vê a nota da empresa, de cada área e quanto está deixando de ganhar por ano. Grátis.'],
-  ['Plano', 'Definimos com você o que muda primeiro, as metas e como cada resultado vai ser medido.'],
-  ['Implantação', 'Entramos na operação: processos, pessoas e ferramentas, incluindo IA onde ela faz sentido, até a mudança funcionar no dia a dia.'],
-  ['Acompanhamento', 'Indicadores acompanhados todo mês e ajustes até o resultado aparecer e se manter.']];
+  ['Diagnóstico', 'Grátis, em 8 minutos, feito pela IA.'],
+  ['Plano', 'O que muda primeiro e como medir.'],
+  ['Implantação', 'Processos, pessoas e ferramentas funcionando.'],
+  ['Acompanhamento', 'Indicadores todo mês até o resultado se manter.']];
+
+// Bloco das duas divisões (saiu da página inicial; fica em Sobre).
+const divisoesHtml = () => `<section class="sec" id="divisoes"><div class="eyebrow">Um grupo, duas divisões</div><h2>Quem pensa a gestão e quem constrói a tecnologia, trabalhando juntos.</h2>
+<div class="split"><a class="big card" href="/consultoria" style="color:#0E1B2E">${PRODUTOS.consultoria.svg}<h3>Avantte Consultoria e Assessoria</h3><p>Diagnóstico, plano e implantação: organizamos gestão, vendas, finanças e processos e acompanhamos até o resultado aparecer.</p><b style="color:#077468">Conhecer a consultoria →</b></a>
+<a class="big dark" href="/ava-connect" style="color:#fff">${PRODUTOS.talk.svg}<h3>AVA Connect</h3><p>A divisão de tecnologia do grupo. Desenvolve a AVA e as soluções que fazem o trabalho repetitivo da operação.</p><b style="color:#12D8C4">Conhecer a AVA Connect →</b></a></div></section>`;
 
 const faixaContador = () => `<section class="sec"><div class="card" style="display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between"><div><b>Atende empresas? Seja parceiro da Avantte.</b><div style="font-size:14px;color:#46546B">Contadores, advogados, consultores e empresas de RH indicam o diagnóstico aos clientes e recebem comissão. Cadastro e termo online.</div></div><a class="btn" href="/parceiros">Conhecer o programa</a></div></section>`;
 function home() {
   const corpo = `<div class="top"><div class="hero"><div><div class="eyebrow">Grupo Avantte · Gestão que transforma</div>
 <h1>Transformamos a sua empresa para ela crescer <em>sem depender só de você.</em></h1>
-<p class="lead">Organizamos a gestão, as vendas, o crédito e o caixa, e colocamos tudo para funcionar na operação. A inteligência artificial é uma das ferramentas que usamos: a transformação vem do método.</p>
-<div class="ctas"><a class="btn" href="/diagnostico">Fazer o diagnóstico grátis</a><a class="btn-line" href="#metodo">Como transformamos</a></div><p class="note">Em cerca de 8 minutos: a nota da sua empresa, os riscos e as oportunidades</p></div>
+<p class="lead">Organizamos gestão, vendas, crédito e caixa e colocamos tudo para funcionar na operação, com a inteligência artificial como ferramenta.</p>
+<div class="ctas"><a class="btn" href="/diagnostico">Fazer o diagnóstico grátis</a><a class="btn-line" href="#metodo">Como transformamos</a></div><p class="note">Em cerca de 8 minutos, sem custo.</p></div>
 ${foto('home-consultoria', 'Empresário e consultor da Avantte revisando os indicadores da empresa', { cls: 'foto foto-hero', eager: true })}</div></div>
 <section class="sec"><div class="eyebrow">O que muda na sua empresa</div><h2>De empresa que depende do dono para empresa que funciona com método.</h2>
-<div class="grid">${ANTES_DEPOIS.map(([t, a, d]) => `<div class="card"><h3>${esc(t)}</h3><p style="color:#8A94A6"><b>Antes:</b> ${esc(a)}</p><p style="margin-top:8px"><b style="color:#077468">Depois:</b> ${esc(d)}</p></div>`).join('')}</div></section>
-<section class="sec" id="metodo"><div class="eyebrow">Como transformamos</div><h2>Um método em quatro etapas, do diagnóstico ao resultado.</h2>
+<div class="grid">${ANTES_DEPOIS.map(([t, a, d]) => `<div class="card"><h3>${esc(t)}</h3><p style="color:#8A94A6">${esc(a)}</p><p style="margin-top:6px"><b style="color:#077468">→</b> ${esc(d)}</p></div>`).join('')}</div></section>
+<section class="sec" id="metodo"><div class="eyebrow">Como transformamos</div><h2>Quatro etapas, do diagnóstico ao resultado.</h2>
 <div class="grid">${METODO.map(([t, d], i) => `<div class="card${i === 3 ? ' dark' : ''}"><div class="num">0${i + 1}</div><h3>${esc(t)}</h3><p>${esc(d)}</p></div>`).join('')}</div></section>
 <section class="sec" id="frentes"><div class="eyebrow">Onde atuamos</div><h2>Três frentes para a empresa vender, receber e crescer.</h2>${frentesHtml()}</section>
-<section class="sec"><div class="eyebrow">A tecnologia a serviço do método</div><h2>A IA é a ferramenta. O resultado é a empresa funcionando.</h2>
-<p style="color:#46546B;font-size:16px;max-width:760px;margin:-4px 0 18px">Para cada mudança usamos a ferramenta certa: os sistemas que a sua empresa já tem ou as soluções AVA, desenvolvidas pela nossa divisão de tecnologia para fazer o trabalho repetitivo e manter o método rodando.</p>
-${produtos(['talk', 'cred', 'manager', 'growth', 'ponto'])}</section>
-<section class="sec" id="divisoes"><div class="eyebrow">Um grupo, duas divisões</div><h2>Quem pensa a gestão e quem constrói a tecnologia, trabalhando juntos.</h2>
-<div class="split"><a class="big card" href="/consultoria" style="color:#0E1B2E">${PRODUTOS.consultoria.svg}<h3>Avantte Consultoria e Assessoria</h3><p>Diagnóstico, plano e implantação: organizamos gestão, vendas, finanças e processos e acompanhamos até o resultado aparecer.</p><b style="color:#077468">Conhecer a consultoria →</b></a>
-<a class="big dark" href="/ava-connect" style="color:#fff">${PRODUTOS.talk.svg}<h3>AVA Connect</h3><p>A divisão de tecnologia do grupo. Desenvolve a AVA e as soluções que fazem o trabalho repetitivo da operação.</p><b style="color:#12D8C4">Conhecer a AVA Connect →</b></a></div></section>
-<section class="sec"><h2 style="font-size:24px">Perguntas de quem dirige uma empresa</h2><div class="tags">${PERGUNTAS.map((q) => `<a href="/perguntas/${q.slug}">${esc(q.h1)}</a>`).join('')}</div></section>
 ${faixaContador()}
 <section class="sec" id="contato"><div class="duo"><div><div class="eyebrow">Fale com a gente</div><h2>Conte onde a sua empresa trava. A gente mostra o caminho.</h2>${faqHtml(HOME_FAQ)}</div>${formulario({ origem: 'home' })}</div></section>${cta('Comece pelo diagnóstico: descubra em 8 minutos onde a sua empresa trava.')}`;
   return pagina({ rota: '/', titulo: 'Grupo Avantte | Transformação de empresas com gestão e método',
@@ -338,6 +336,7 @@ function avaConnect() {
 function sobre() {
   const corpo = `<div class="top"><div class="hero" style="padding-bottom:56px"><div><div class="eyebrow">Sobre o grupo</div><h1>Um grupo que une quem pensa a gestão <em>e quem constrói a tecnologia.</em></h1>
 <p class="lead">A Avantte nasceu dentro da operação de empresas reais e viu de perto o que trava uma PME: gente demais fazendo trabalho repetitivo e sistemas que não conversam. Por isso o Grupo Avantte tem duas divisões: a Avantte Consultoria, que organiza a gestão e implanta tecnologia e IA na operação, e a AVA Connect, que desenvolve a nossa tecnologia própria.</p></div>${foto('sobre', 'Sala de reunião com vista para São Paulo', { cls: 'foto foto-hero', eager: true })}</div></div>
+${divisoesHtml()}
 <section class="sec"><div class="split"><div class="card"><h3>Endereço</h3><p>${EMPRESA.rua}<br>${EMPRESA.bairro} · ${EMPRESA.cidade}, ${EMPRESA.uf} · CEP ${EMPRESA.cep}<br>Reuniões presenciais com agendamento.</p></div><div class="card"><h3>Empresa</h3><p>${EMPRESA.legal}<br>CNPJ ${EMPRESA.cnpj}<br><a href="mailto:${EMPRESA.email}">${EMPRESA.email}</a></p></div></div></section>${faixaContador()}${cta()}`;
   return pagina({ rota: '/sobre', titulo: 'Sobre o Grupo Avantte | Consultoria e tecnologia', descricao: 'O Grupo Avantte reúne a Avantte Consultoria e a AVA Connect, divisão de tecnologia com inteligência artificial própria.', corpo, schema: [crumbLd([['Início', '/'], ['Sobre', '/sobre']])] });
 }
