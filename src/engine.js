@@ -19,6 +19,7 @@ import { sendImage, sendMedia } from './whatsapp.js';
 import { efetivo, efetivoDoContato, getAgente, numeroPorPhoneId } from './agents.js';
 import { telefonesAprovadores } from './auth.js';
 import { prepararEntrada, salvarMidia, midiasDaConversa } from './midia.js';
+import { eventoMetaBg } from './rastreio.js';
 
 const NOVA_CONVERSA_HORAS = 24;
 
@@ -183,6 +184,11 @@ export async function handleIncoming(tenantBase, { telefone, nome, texto, waId =
       } else if (lead && novoLead) {
         if (canal !== 'whatsapp') db.prepare('UPDATE leads SET origem = ? WHERE id = ?').run(canal, lead.id);
         logActivity(tenant.id, lead.id, `Novo contato pelo ${({ whatsapp: 'WhatsApp', site: 'chat do site', email: 'e-mail', instagram: 'Instagram', facebook: 'Facebook' })[canal] || canal}`, { autor: 'sistema' });
+      }
+      // Contato novo no WhatsApp da própria Avantte vira público de anúncios (evento pelo servidor, sem mensagem nenhuma).
+      if (lead && novoLead && canal === 'whatsapp' && /^avantte/i.test(tenant.nome || '')) {
+        eventoMetaBg({ site: 'ava', evento: 'LeadWhatsApp', eventId: `wa-${lead.id}`, telefone: contact.telefone, nome: contact.nome, fonte: 'chat',
+          dados: { canal: 'whatsapp', ...(ad?.titulo ? { anuncio: ad.titulo } : {}) } });
       }
     } catch (e) { console.error('[crm] lead automático', e.message); }
   }

@@ -5,6 +5,7 @@ import express from 'express';
 import path from 'node:path';
 import fs from 'node:fs';
 import { comPixel } from './pixel.js';
+import { headAva } from './rastreio.js';
 import { rotasGrupo } from './grupo/site.js';
 import crypto from 'node:crypto';
 import { db, newToken, getUsage, currentMonth, publicTenant } from './db.js';
@@ -58,7 +59,7 @@ rotasCanais(app);    // /w/TOKEN.js (chat no site), /f/TOKEN (formulários), /in
 rotasSocial(app);    // /webhooks/meta — avisos do Instagram e Facebook (etapa 2a: só recebe, não responde)
 rotasArquivos(app);  // /a/TOKEN/nome — arquivos da biblioteca (fotos, PDFs, vídeos) enviados pela IA
 app.get(['/entrar', '/app', '/app/*'], (_req, res) => res.sendFile(path.resolve('public/index.html')));
-app.get('/cadastro', (_req, res) => res.type('html').send(comPixel(fs.readFileSync(path.resolve('public/cadastro.html'), 'utf8'), 'AVA Talk')));
+app.get('/cadastro', (_req, res) => res.type('html').send(comPixel(fs.readFileSync(path.resolve('public/cadastro.html'), 'utf8'), 'AVA Talk').replace('</head>', `${headAva()}\n</head>`)));
 app.get('/termos', (_req, res) => res.sendFile(path.resolve('public/termos.html')));
 app.get('/privacidade', (_req, res) => res.sendFile(path.resolve('public/privacidade.html')));
 rotasCadastro(app, express);

@@ -8,6 +8,7 @@ import { garantirLead } from './vendas.js';
 import { enviarModelo, textoModelo, avisarEquipe } from './modelos.js';
 import { sendEmail } from './email.js';
 import { publicUrl } from './payments.js';
+import { eventoMetaBg, contextoReq } from './rastreio.js';
 
 // ---------- Estrutura ----------
 const cols = (t) => db.prepare(`PRAGMA table_info(${t})`).all().map((c) => c.name);
@@ -391,6 +392,12 @@ export function rotasCanais(app) {
     if (limitar(`f:${req.ip}`, 8, 10 * 60e3)) return res.status(429).json({ erro: 'Muitos envios seguidos. Tente mais tarde.' });
     try {
       const r = await receberFormulario(t, body, { pagina: req.get('referer') || null });
+      // Formulários da própria Avantte também avisam a Meta pelo servidor (mesmo ID do evento do navegador, sem contar duas vezes).
+      if (/^avantte/i.test(t.nome || '')) {
+        const ctx = contextoReq(req); ctx.url = body.pagina || ctx.url;
+        eventoMetaBg({ site: /grupoavantte/.test(String(ctx.url || '')) ? 'grupo' : 'ava', evento: 'Lead', eventId: body._eid, telefone: body.whatsapp || body.telefone,
+          email: body.email, nome: body.nome, ctx, dados: { content_name: body.produto || body.origem || 'Formulário do site' } });
+      }
       if (querJson) return res.json(r);
       if (/^https?:\/\//.test(body._next || body._redirect || '')) return res.redirect(303, voltar);
       res.type('html').send(paginaObrigado(t, voltar));

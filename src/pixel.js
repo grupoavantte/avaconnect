@@ -8,8 +8,8 @@ const PADRAO = '2681021395698124';
 export const pixelId = () => String(process.env.META_PIXEL_ID ?? PADRAO).replace(/\D/g, '');
 
 /** Trecho para o <head>. `produto` (opcional) gera um ViewContent com o nome do produto. */
-export function pixelHead(produto = '') {
-  const id = pixelId();
+export function pixelHead(produto = '', idFixo = '') {
+  const id = idFixo || pixelId();
   if (!id) return '';
   const vc = produto ? `fbq('track','ViewContent',{content_name:${JSON.stringify(produto)},content_category:'AVA Connect'});` : '';
   return `<!-- Meta Pixel -->

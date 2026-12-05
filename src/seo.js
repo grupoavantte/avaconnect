@@ -5,6 +5,7 @@ import { PLANS, MESES_PAGOS_ANUAL } from './plans.js';
 import { publicUrl } from './payments.js';
 import { tokenChatAvantte, tokenFormAvantte } from './canais.js';
 import { comPixel, pixelId } from './pixel.js';
+import { headAva } from './rastreio.js';
 
 const EMPRESA = {
   nome: 'AVANTTE ASSESSORIA EMPRESARIAL LTDA', marca: 'Avantte', cnpj: '62.699.610/0001-82', email: 'contato@grupoavantte.com.br',
@@ -59,10 +60,11 @@ const FORM_SCRIPT = (tk) => `<script>
     if(g('obs')) partes.push(g('obs'));
     var dados={nome:g('nome'),whatsapp:g('whatsapp'),email:g('email'),empresa:g('empresa'),mensagem:partes.join(' '),produto:produto,
       consentimento:f.elements.consentimento&&f.elements.consentimento.checked?'sim':'',_hp:g('_hp')};
+    var eid='lead-'+Date.now().toString(36)+Math.random().toString(36).slice(2,8); dados._eid=eid;
     var b=f.querySelector('button[type=submit]'); b.disabled=true; msg.className='msg'; msg.textContent='Enviando...';
     ${tk ? `fetch('/f/${tk}',{method:'POST',headers:{'content-type':'application/json',accept:'application/json'},body:JSON.stringify(dados)})
       .then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.erro||'erro');return j;});})
-      .then(function(){if(window.fbq)fbq('track','Lead',{content_name:produto});f.reset();msg.className='msg ok';msg.textContent='Recebemos seu pedido! A AVA vai chamar você no WhatsApp com a proposta.';})
+      .then(function(){if(window.avtLead)avtLead(produto,eid);else if(window.fbq)fbq('track','Lead',{content_name:produto},{eventID:eid});f.reset();msg.className='msg ok';msg.textContent='Recebemos seu pedido! A AVA vai chamar você no WhatsApp com a proposta.';})
       .catch(function(){b.disabled=false;msg.className='msg erro';msg.textContent='Não conseguimos enviar agora. Tente de novo ou escreva para contato@grupoavantte.com.br.';});`
     : `location.href='mailto:contato@grupoavantte.com.br?subject='+encodeURIComponent('Contratar '+produto)+'&body='+encodeURIComponent(dados.mensagem+'\\n'+dados.nome+' · '+dados.empresa+' · '+dados.whatsapp);b.disabled=false;msg.textContent='';`}
   });
@@ -112,7 +114,7 @@ export function rotasSeo(app) {
       .replace('<!--BASECSS-->', baseCss()).replace('<!--FORMSCRIPT-->', FORM_SCRIPT(form));
     // A própria AVA atende no site (chat da Avantte): com o chat ligado, ele é o único botão de contato.
     if (chat) out = out.replace('class="wa-flut js-wa"', 'class="wa-flut js-wa com-chat"').replace('</body>', `<script src="/w/${chat}.js" async></script>\n</body>`);
-    out = comPixel(out, produto);
+    out = comPixel(out, produto).replace('</head>', `${headAva()}\n</head>`);
     cache.set(chave, out);
     return out;
   };
