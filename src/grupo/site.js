@@ -279,6 +279,7 @@ const METODO = [
   ['Implantação', 'Entramos na operação: processos, pessoas e ferramentas, incluindo IA onde ela faz sentido, até a mudança funcionar no dia a dia.'],
   ['Acompanhamento', 'Indicadores acompanhados todo mês e ajustes até o resultado aparecer e se manter.']];
 
+const faixaContador = () => `<section class="sec"><div class="card" style="display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between"><div><b>É contador?</b><div style="font-size:14px;color:#46546B">Ofereça o diagnóstico de gestão aos seus clientes e seja remunerado pelos contratos que vierem das suas indicações.</div></div><a class="btn" href="/parceiros/contadores">Conhecer a parceria</a></div></section>`;
 function home() {
   const corpo = `<div class="top"><div class="hero"><div><div class="eyebrow">Grupo Avantte · Gestão que transforma</div>
 <h1>Transformamos a sua empresa para ela crescer <em>sem depender só de você.</em></h1>
@@ -297,6 +298,7 @@ ${produtos(['talk', 'cred', 'manager', 'growth', 'ponto'])}</section>
 <div class="split"><a class="big card" href="/consultoria" style="color:#0E1B2E">${PRODUTOS.consultoria.svg}<h3>Avantte Consultoria e Assessoria</h3><p>Diagnóstico, plano e implantação: organizamos gestão, vendas, finanças e processos e acompanhamos até o resultado aparecer.</p><b style="color:#077468">Conhecer a consultoria →</b></a>
 <a class="big dark" href="/ava-connect" style="color:#fff">${PRODUTOS.talk.svg}<h3>AVA Connect</h3><p>A divisão de tecnologia do grupo. Desenvolve a AVA e as soluções que fazem o trabalho repetitivo da operação.</p><b style="color:#12D8C4">Conhecer a AVA Connect →</b></a></div></section>
 <section class="sec"><h2 style="font-size:24px">Perguntas de quem dirige uma empresa</h2><div class="tags">${PERGUNTAS.map((q) => `<a href="/perguntas/${q.slug}">${esc(q.h1)}</a>`).join('')}</div></section>
+${faixaContador()}
 <section class="sec" id="contato"><div class="duo"><div><div class="eyebrow">Fale com a gente</div><h2>Conte onde a sua empresa trava. A gente mostra o caminho.</h2>${faqHtml(HOME_FAQ)}</div>${formulario({ origem: 'home' })}</div></section>${cta('Comece pelo diagnóstico: descubra em 8 minutos onde a sua empresa trava.')}`;
   return pagina({ rota: '/', titulo: 'Grupo Avantte | Transformação de empresas com gestão e método',
     descricao: 'O Grupo Avantte transforma empresas: organiza gestão, vendas, crédito e caixa e implanta na operação, usando a inteligência artificial como ferramenta. Diagnóstico grátis.', corpo, schema: [faqLd(HOME_FAQ)] });
@@ -335,7 +337,7 @@ function avaConnect() {
 function sobre() {
   const corpo = `<div class="top"><div class="hero" style="padding-bottom:56px"><div><div class="eyebrow">Sobre o grupo</div><h1>Um grupo que une quem pensa a gestão <em>e quem constrói a tecnologia.</em></h1>
 <p class="lead">A Avantte nasceu dentro da operação de empresas reais e viu de perto o que trava uma PME: gente demais fazendo trabalho repetitivo e sistemas que não conversam. Por isso o Grupo Avantte tem duas divisões: a Avantte Consultoria, que organiza a gestão e implanta tecnologia e IA na operação, e a AVA Connect, que desenvolve a nossa tecnologia própria.</p></div>${foto('sobre', 'Sala de reunião com vista para São Paulo', { cls: 'foto foto-hero', eager: true })}</div></div>
-<section class="sec"><div class="split"><div class="card"><h3>Endereço</h3><p>${EMPRESA.rua}<br>${EMPRESA.bairro} · ${EMPRESA.cidade}, ${EMPRESA.uf} · CEP ${EMPRESA.cep}<br>Reuniões presenciais com agendamento.</p></div><div class="card"><h3>Empresa</h3><p>${EMPRESA.legal}<br>CNPJ ${EMPRESA.cnpj}<br><a href="mailto:${EMPRESA.email}">${EMPRESA.email}</a></p></div></div></section>${cta()}`;
+<section class="sec"><div class="split"><div class="card"><h3>Endereço</h3><p>${EMPRESA.rua}<br>${EMPRESA.bairro} · ${EMPRESA.cidade}, ${EMPRESA.uf} · CEP ${EMPRESA.cep}<br>Reuniões presenciais com agendamento.</p></div><div class="card"><h3>Empresa</h3><p>${EMPRESA.legal}<br>CNPJ ${EMPRESA.cnpj}<br><a href="mailto:${EMPRESA.email}">${EMPRESA.email}</a></p></div></div></section>${faixaContador()}${cta()}`;
   return pagina({ rota: '/sobre', titulo: 'Sobre o Grupo Avantte | Consultoria e tecnologia', descricao: 'O Grupo Avantte reúne a Avantte Consultoria e a AVA Connect, divisão de tecnologia com inteligência artificial própria.', corpo, schema: [crumbLd([['Início', '/'], ['Sobre', '/sobre']])] });
 }
 
