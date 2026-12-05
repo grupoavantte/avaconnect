@@ -266,7 +266,7 @@ f.onsubmit=(e)=>{e.preventDefault();const d=Object.fromEntries(new FormData(f));
 for(const c of ['nome','empresa','email','whatsapp'])if(!String(d[c]||'').trim()){erro('Preencha todos os campos para começar.');return;}
 if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(d.email)){erro('Confira o e-mail.');return;}if(String(d.whatsapp).replace(/\\D/g,'').length<10){erro('Confira o WhatsApp com DDD.');return;}if(!d.consentimento){erro('Marque a autorização para receber o resultado por e-mail.');return;}
 erro('');const novo=!st.token;st.dados=d;salvar();qz.hidden=false;document.body.style.overflow='hidden';document.body.classList.add('qz-on');mostrar();
-if(novo){fetch('/diagnostico/iniciar',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({dados:d})}).then(x=>x.json()).then(j=>{if(j&&j.token){st.token=j.token;salvar();sync();try{window.avtLead&&avtLead('Diagnóstico iniciado','diag-ini-'+j.token)}catch(x){}}}).catch(()=>{});}};
+if(novo){fetch('/diagnostico/iniciar',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({dados:Object.assign({},d,{_utm:(function(){try{return JSON.parse(localStorage.getItem('avt_utm')||'{}')}catch(x){return {}}})()})})}).then(x=>x.json()).then(j=>{if(j&&j.token){st.token=j.token;salvar();sync();try{window.avtLead&&avtLead('Diagnóstico iniciado','diag-ini-'+j.token)}catch(x){}}}).catch(()=>{});}};
 if(st.dados&&/[?&]continuar=1/.test(location.search)){history.replaceState(null,'','/diagnostico');f.requestSubmit?f.requestSubmit():f.onsubmit(new Event('submit'));}
 async function enviar(){$('.qz-card').hidden=true;$('.qz-fim').hidden=true;$('.qz-envio').hidden=false;$('.qz-barra i').style.width='100%';
 try{const x=await fetch('/diagnostico/enviar',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({dados:st.dados,respostas:st.r,token:st.token||null})});const j=await x.json();
@@ -312,6 +312,13 @@ catch(e){$('.qz-envio').innerHTML='<h2>Não conseguimos salvar agora.</h2><p>'+e
       .run(t.id, contact.id, c.nome, empresa, email);
     const lead = db.prepare('SELECT id FROM leads WHERE tenant_id = ? AND contact_id = ?').get(t.id, contact.id);
     if (lead) logActivity(t.id, lead.id, `Começou o diagnóstico no site (${empresa}). Se não terminar, recebe lembrete em 1 hora com o link para continuar.`, { autor: 'sistema' });
+    // Indicação de parceiro (link /p/<codigo>): fica registrada no lead para a comissão.
+    const u = dados._utm && typeof dados._utm === 'object' ? dados._utm : {};
+    const parceiro = u.utm_medium === 'parceiro' ? String(u.utm_source || '').replace(/[^a-z0-9-]/gi, '').slice(0, 40) : '';
+    if (lead && parceiro) {
+      logActivity(t.id, lead.id, `Indicado pelo parceiro: ${parceiro} (${String(u.utm_campaign || 'parceiro').replace(/[^\w-]/g, '').slice(0, 30)}).`, { autor: 'sistema' });
+      db.prepare("UPDATE leads SET resumo = ? WHERE id = ?").run(`Começou o diagnóstico no site (indicação do parceiro ${parceiro})`, lead.id);
+    }
     agendarRetomadaDiag(porToken(token).id, 1, 1);
     res.json({ token });
     eventoMetaBg({ site: 'grupo', evento: 'Lead', eventId: `diag-ini-${token}`, telefone: dados.whatsapp, email, nome: c.nome, ctx: contextoReq(req), dados: { content_name: 'Diagnóstico iniciado' } });
