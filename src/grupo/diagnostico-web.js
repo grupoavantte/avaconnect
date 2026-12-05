@@ -4,6 +4,7 @@
 import crypto from 'node:crypto';
 import express from 'express';
 import { db, logActivity } from '../db.js';
+import { atribuirIndicacao, codigoDaRequisicao } from '../parceiros.js';
 import { HANDLERS } from '../ganchos.js';
 import { upsertLeadDiagnostico } from '../diagnostico.js';
 import { criarCobrancaDiagnostico } from '../payments.js';
@@ -312,13 +313,8 @@ catch(e){$('.qz-envio').innerHTML='<h2>Não conseguimos salvar agora.</h2><p>'+e
       .run(t.id, contact.id, c.nome, empresa, email);
     const lead = db.prepare('SELECT id FROM leads WHERE tenant_id = ? AND contact_id = ?').get(t.id, contact.id);
     if (lead) logActivity(t.id, lead.id, `Começou o diagnóstico no site (${empresa}). Se não terminar, recebe lembrete em 1 hora com o link para continuar.`, { autor: 'sistema' });
-    // Indicação de parceiro (link /p/<codigo>): fica registrada no lead para a comissão.
-    const u = dados._utm && typeof dados._utm === 'object' ? dados._utm : {};
-    const parceiro = u.utm_medium === 'parceiro' ? String(u.utm_source || '').replace(/[^a-z0-9-]/gi, '').slice(0, 40) : '';
-    if (lead && parceiro) {
-      logActivity(t.id, lead.id, `Indicado pelo parceiro: ${parceiro} (${String(u.utm_campaign || 'parceiro').replace(/[^\w-]/g, '').slice(0, 30)}).`, { autor: 'sistema' });
-      db.prepare("UPDATE leads SET resumo = ? WHERE id = ?").run(`Começou o diagnóstico no site (indicação do parceiro ${parceiro})`, lead.id);
-    }
+    // Indicação de parceiro (link /p/<codigo>): fica registrada no lead e no painel do parceiro.
+    if (lead) atribuirIndicacao({ tenantId: t.id, leadId: lead.id, codigo: codigoDaRequisicao(req, dados._utm || {}), origem: 'diagnóstico', empresa });
     agendarRetomadaDiag(porToken(token).id, 1, 1);
     res.json({ token });
     eventoMetaBg({ site: 'grupo', evento: 'Lead', eventId: `diag-ini-${token}`, telefone: dados.whatsapp, email, nome: c.nome, ctx: contextoReq(req), dados: { content_name: 'Diagnóstico iniciado' } });

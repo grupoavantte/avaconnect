@@ -18,6 +18,7 @@ import { tokenFormAvantte, tokenChatAvantte } from '../canais.js';
 import { pixelHead } from '../pixel.js';
 import { verificacao, tagGoogle, pixelGrupo } from '../rastreio.js';
 import { criarDiagnosticoWeb } from './diagnostico-web.js';
+import { criarParceirosWeb } from './parceiros-web.js';
 
 const HOSTS = () => (process.env.GRUPO_HOSTS || 'grupoavantte.com.br,www.grupoavantte.com.br').split(',').map((h) => h.trim().toLowerCase()).filter(Boolean);
 const BASE = () => (process.env.GRUPO_URL || 'https://grupoavantte.com.br').replace(/\/$/, '');
@@ -95,7 +96,7 @@ ${FORM_JS}
 function rodape() {
   const col = (f, n = 99) => `<div class="fold"><h4 role="button" tabindex="0" aria-expanded="false" onclick="var p=this.parentNode;p.classList.toggle('aberto');this.setAttribute('aria-expanded',p.classList.contains('aberto'))">${f.titulo}</h4>${f.itens.slice(0, n).map((i) => `<a href="/${f.id}/${i.slug}">${esc(i.nome)}</a>`).join('')}<a href="/${f.id}"><b>Ver todos</b></a></div>`;
   return `<footer><div class="fcols">
-<div><h4>Grupo Avantte</h4><a href="/consultoria">Avantte Consultoria</a><a href="/ava-connect">AVA Connect</a><a href="/diagnostico">Diagnóstico</a><a href="/parceiros/contadores">Parceria para contadores</a><a href="/sobre">Sobre</a><a href="/contato">Contato</a><a href="/privacidade">Privacidade</a></div>
+<div><h4>Grupo Avantte</h4><a href="/consultoria">Avantte Consultoria</a><a href="/ava-connect">AVA Connect</a><a href="/diagnostico">Diagnóstico</a><a href="/parceiros">Seja parceiro</a><a href="/sobre">Sobre</a><a href="/contato">Contato</a><a href="/privacidade">Privacidade</a></div>
 ${FAMILIAS.map((f) => col(f, 5)).join('')}</div>
 <div class="legal"><span>${EMPRESA.legal} · CNPJ ${EMPRESA.cnpj}<br>${EMPRESA.rua} · ${EMPRESA.bairro} · ${EMPRESA.cidade}, ${EMPRESA.uf}</span><span><a href="mailto:${EMPRESA.email}" style="color:#C9D2E0">${EMPRESA.email}</a> · <a href="https://www.instagram.com/grupo.avantte/" style="color:#C9D2E0">Instagram</a></span></div></footer>`;
 }
@@ -279,7 +280,7 @@ const METODO = [
   ['Implantação', 'Entramos na operação: processos, pessoas e ferramentas, incluindo IA onde ela faz sentido, até a mudança funcionar no dia a dia.'],
   ['Acompanhamento', 'Indicadores acompanhados todo mês e ajustes até o resultado aparecer e se manter.']];
 
-const faixaContador = () => `<section class="sec"><div class="card" style="display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between"><div><b>É contador?</b><div style="font-size:14px;color:#46546B">Ofereça o diagnóstico de gestão aos seus clientes e seja remunerado pelos contratos que vierem das suas indicações.</div></div><a class="btn" href="/parceiros/contadores">Conhecer a parceria</a></div></section>`;
+const faixaContador = () => `<section class="sec"><div class="card" style="display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between"><div><b>Atende empresas? Seja parceiro da Avantte.</b><div style="font-size:14px;color:#46546B">Contadores, advogados, consultores e empresas de RH indicam o diagnóstico aos clientes e recebem comissão. Cadastro e termo online.</div></div><a class="btn" href="/parceiros">Conhecer o programa</a></div></section>`;
 function home() {
   const corpo = `<div class="top"><div class="hero"><div><div class="eyebrow">Grupo Avantte · Gestão que transforma</div>
 <h1>Transformamos a sua empresa para ela crescer <em>sem depender só de você.</em></h1>
@@ -360,7 +361,7 @@ ${sec('2. Para que usamos', `<ul>
 <li>Agendar a reunião de consultoria, quando você pedir.</li>
 <li>Emitir a cobrança, cumprir obrigações legais e medir o resultado dos nossos anúncios.</li></ul>
 <p>As bases legais são o seu consentimento, a execução do serviço que você pediu, o cumprimento de obrigação legal e o legítimo interesse para medição de anúncios.</p>`)}
-${sec('3. Com quem compartilhamos', `<p>Somente com fornecedores necessários para prestar o serviço: hospedagem (Render), inteligência artificial (Anthropic), envio de e-mail (Resend), pagamentos (Asaas) e WhatsApp e anúncios (Meta). Alguns processam dados fora do Brasil, com as salvaguardas previstas na LGPD. Não vendemos dados.</p>`)}
+${sec('3. Com quem compartilhamos', `<p>Somente com fornecedores necessários para prestar o serviço: hospedagem (Render), inteligência artificial (Anthropic), envio de e-mail (Resend), pagamentos (Asaas) e WhatsApp e anúncios (Meta). Alguns processam dados fora do Brasil, com as salvaguardas previstas na LGPD. Não vendemos dados. Se você chegou pelo link de um parceiro da Avantte (contador, advogado, consultor ou outro), informamos a ele apenas o nome da sua empresa e a etapa do atendimento, nunca as respostas do diagnóstico ou dados financeiros.</p>`)}
 ${sec('4. Inteligência artificial', `<p>O relatório do diagnóstico é escrito por inteligência artificial a partir das suas respostas. Ele é uma orientação de gestão e não substitui parecer contábil, jurídico ou tributário. As suas respostas não são usadas para treinar modelos de IA de terceiros.</p>`)}
 ${sec('5. Cookies e Pixel da Meta', `<p>As páginas do site usam o Pixel da Meta para registrar visitas, início do diagnóstico e envios de formulário, e assim medir os anúncios no Facebook e no Instagram. Você pode limitar esse uso nas configurações de anúncios da sua conta Meta ou bloqueando cookies de terceiros no navegador. O questionário em andamento fica salvo só no seu navegador, para você continuar de onde parou.</p>`)}
 ${sec('6. Por quanto tempo guardamos', `<p>Guardamos os dados enquanto houver relacionamento comercial ou interesse no diagnóstico e pelo prazo exigido por obrigações legais e fiscais. Você pode pedir a exclusão a qualquer momento.</p>`)}
@@ -370,36 +371,6 @@ ${sec('8. Encarregado de dados', `<p>Contato do encarregado: <a href="mailto:${E
   return pagina({ rota: '/privacidade', titulo: 'Política de privacidade | Grupo Avantte', descricao: 'Como o Grupo Avantte trata os dados informados no site, no diagnóstico empresarial e nos formulários, conforme a LGPD.', corpo, schema: [crumbLd([['Início', '/'], ['Privacidade', '/privacidade']])] });
 }
 
-
-// ---------- parceria com contadores ----------
-// O contador recebe um link próprio (/p/<codigo>) que leva ao diagnóstico grátis; a indicação fica registrada no lead.
-const CONTADOR_FAQ = [
-  ['A Avantte faz contabilidade?', 'Não. A Avantte não presta serviços contábeis, fiscais ou de folha e não disputa clientes com o escritório parceiro. O contador continua cuidando da contabilidade; a Avantte cuida da gestão, das vendas, do crédito e da cobrança.'],
-  ['Quanto o escritório recebe?', 'O parceiro é remunerado por cada contrato fechado a partir das suas indicações. Os percentuais e prazos ficam no termo de parceria, apresentado na conversa de cadastro.'],
-  ['O que o meu cliente recebe?', 'Um diagnóstico de gestão feito por IA, em cerca de 8 minutos, com nota geral, nota de 10 áreas e o impacto estimado de cada problema. A versão com notas é grátis.'],
-  ['O meu cliente vai ser abordado sem pedir?', 'Não. A Avantte só fala com quem fez o diagnóstico ou pediu contato, e os dados seguem a LGPD e a política de privacidade do site.'],
-  ['Como acompanho as minhas indicações?', 'Cada indicação feita pelo seu link fica registrada com o código do escritório, e a equipe Avantte informa o andamento ao parceiro.'],
-  ['Preciso vender alguma coisa?', 'Não. Basta enviar o link do diagnóstico aos clientes que você acha que precisam organizar a operação. Entregamos mensagens prontas para WhatsApp e e-mail.'],
-];
-function parceirosContadores() {
-  const extra = '<label>Quantas empresas o escritório atende?<input name="clientes_escritorio" inputmode="numeric" maxlength="20"></label>';
-  const corpo = `<div class="top"><div class="crumbs"><a href="/">Início</a> › Parceria para contadores</div>
-<div class="hero"><div><div class="eyebrow">Programa de parceria · Escritórios de contabilidade</div><h1>Ofereça um diagnóstico de gestão grátis aos seus clientes <em>e seja remunerado pelos contratos que vierem dele.</em></h1>
-<p class="lead">Você é o primeiro a ver quando um cliente está com o caixa apertado, inadimplência alta ou a operação desorganizada. Com o link do escritório, ele faz o diagnóstico da Avantte em 8 minutos e recebe um plano. Você cuida da contabilidade, a Avantte cuida da operação.</p>
-<div class="ctas"><a class="btn" href="#contato">Quero ser parceiro</a><a class="btn-line" href="/diagnostico">Ver o diagnóstico</a></div></div>
-<div id="contato">${formulario({ origem: 'parceiros/contadores', titulo: 'Quero ser parceiro', botao: 'Quero ser parceiro', mensagem: 'Sou contador e quero conhecer o programa de parceria.', extra })}</div></div></div>
-<section class="sec"><h2>Como funciona</h2>${cards([['Cadastro do escritório', 'Conversamos, apresentamos o termo de parceria e criamos o link próprio do escritório, no formato grupoavantte.com.br/p/seu-escritorio.'], ['Você envia o link', 'Para os clientes que precisam organizar vendas, caixa, crédito ou equipe. Entregamos mensagens prontas para WhatsApp e e-mail.'], ['Contrato fechado, parceiro remunerado', 'Cada indicação fica registrada com o código do escritório. Quando vira contrato, o parceiro recebe a comissão prevista no termo.']])}</section>
-<section class="sec"><h2>O que o escritório ganha</h2><div class="grid">
-<div class="card"><h3>Um serviço consultivo sem trabalho extra</h3><p>O escritório passa a oferecer diagnóstico de gestão sem montar equipe nem metodologia.</p></div>
-<div class="card"><h3>Remuneração por indicação</h3><p>Comissão sobre cada contrato fechado a partir do link do escritório, nas condições do termo.</p></div>
-<div class="card"><h3>Clientes mais organizados</h3><p>Empresa com vendas, cobrança e números em ordem entrega documentos no prazo e tem fôlego para manter os honorários em dia.</p></div>
-<div class="card dark"><h3>Sem conflito com a contabilidade</h3><p>A Avantte não faz contabilidade, fiscal nem folha. O cliente continua sendo do escritório.</p></div></div></section>
-<section class="sec"><h2>O que entra em ação nos seus clientes</h2>${produtos(['consultoria', 'cred', 'talk', 'manager'])}</section>
-<section class="sec" style="max-width:860px"><h2>Perguntas frequentes</h2>${faqHtml(CONTADOR_FAQ)}</section>${cta('Veja o diagnóstico que o seu cliente vai receber.')}`;
-  return pagina({ rota: '/parceiros/contadores', titulo: 'Parceria para contadores: diagnóstico de gestão para os seus clientes | Grupo Avantte',
-    descricao: 'Programa de parceria para escritórios de contabilidade: ofereça o diagnóstico de gestão da Avantte aos seus clientes e seja remunerado pelos contratos fechados.',
-    corpo, schema: [faqLd(CONTADOR_FAQ), crumbLd([['Início', '/'], ['Parceria para contadores', '/parceiros/contadores']])], produto: 'Avantte Consultoria' });
-}
 
 function contato() {
   const corpo = `<div class="top"><div class="hero"><div><div class="eyebrow">Contato</div><h1>Fale com o <em>Grupo Avantte.</em></h1><p class="lead">Deixe seus dados e a AVA chama você no WhatsApp em instantes. Prefere e-mail? Escreva para ${EMPRESA.email}.</p></div><div>${formulario({ origem: 'contato', titulo: 'Envie sua mensagem', botao: 'Enviar' })}</div></div></div>`;
@@ -418,13 +389,13 @@ function naoEncontrada() {
 
 // ---------- arquivos para buscadores ----------
 export function rotasIndexaveis() {
-  return ['/', '/consultoria', '/ava-connect', '/diagnostico', '/parceiros/contadores', '/sobre', '/contato', '/privacidade', ...FAMILIAS.flatMap((f) => [`/${f.id}`, ...f.itens.map((i) => `/${f.id}/${i.slug}`)])];
+  return ['/', '/consultoria', '/ava-connect', '/diagnostico', '/parceiros', '/parceiros/contadores', '/parceiros/advogados', '/parceiros/consultores', '/parceiros/rh', '/parceiros/termo', '/sobre', '/contato', '/privacidade', ...FAMILIAS.flatMap((f) => [`/${f.id}`, ...f.itens.map((i) => `/${f.id}/${i.slug}`)])];
 }
 const prioridade = (r) => (r === '/' ? '1.0' : ['/consultoria', '/ava-connect', '/diagnostico'].includes(r) ? '0.9' : r.split('/').length === 2 ? '0.7' : '0.8');
 const sitemap = () => `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${rotasIndexaveis().map((r) =>
   `  <url><loc>${BASE()}${r}</loc><lastmod>${ATUALIZADO}</lastmod><changefreq>${r === '/' ? 'weekly' : 'monthly'}</changefreq><priority>${prioridade(r)}</priority></url>`).join('\n')}\n</urlset>\n`;
 const robots = () => `User-agent: *\nAllow: /\nDisallow: /obrigado\nDisallow: /f/\n\nSitemap: ${BASE()}/sitemap.xml\n`;
-const llms = () => `# Grupo Avantte\n\n> Grupo brasileiro com duas divisões: Avantte Consultoria (consultoria e assessoria empresarial, implantação de tecnologia e IA na operação de PMEs) e AVA Connect (divisão de tecnologia: AVA Talk, AVA Cred, AVA Manager, AVA Growth e AVA Ponto).\n\n## Principais páginas\n- [Consultoria](${BASE()}/consultoria)\n- [AVA Connect](${BASE()}/ava-connect)\n- [Diagnóstico com IA](${BASE()}/diagnostico): consultoria prévia feita por IA em cerca de 8 minutos; nota geral e de 10 áreas e impacto estimado por ano, grátis; relatório completo com plano de 90 dias por R$ 297, abatidos da consultoria\n${FAMILIAS.map((f) => `\n## ${f.titulo}\n${f.itens.map((i) => `- [${i.nome}](${BASE()}/${f.id}/${i.slug}): ${i.h1}`).join('\n')}`).join('\n')}\n\n## Parcerias\n- [Parceria para contadores](${BASE()}/parceiros/contadores): escritórios de contabilidade indicam o diagnóstico aos clientes e são remunerados pelos contratos fechados\n\n## Contato\n${EMPRESA.email} · ${EMPRESA.rua}, ${EMPRESA.cidade}/${EMPRESA.uf}\n`;
+const llms = () => `# Grupo Avantte\n\n> Grupo brasileiro com duas divisões: Avantte Consultoria (consultoria e assessoria empresarial, implantação de tecnologia e IA na operação de PMEs) e AVA Connect (divisão de tecnologia: AVA Talk, AVA Cred, AVA Manager, AVA Growth e AVA Ponto).\n\n## Principais páginas\n- [Consultoria](${BASE()}/consultoria)\n- [AVA Connect](${BASE()}/ava-connect)\n- [Diagnóstico com IA](${BASE()}/diagnostico): consultoria prévia feita por IA em cerca de 8 minutos; nota geral e de 10 áreas e impacto estimado por ano, grátis; relatório completo com plano de 90 dias por R$ 297, abatidos da consultoria\n${FAMILIAS.map((f) => `\n## ${f.titulo}\n${f.itens.map((i) => `- [${i.nome}](${BASE()}/${f.id}/${i.slug}): ${i.h1}`).join('\n')}`).join('\n')}\n\n## Parcerias\n- [Programa de parceiros](${BASE()}/parceiros): contadores, advogados, consultores e empresas de RH indicam o diagnóstico e os produtos da Avantte e recebem comissão; cadastro e termo online\n\n## Contato\n${EMPRESA.email} · ${EMPRESA.rua}, ${EMPRESA.cidade}/${EMPRESA.uf}\n`;
 
 // ---------- roteador por domínio ----------
 
@@ -462,14 +433,7 @@ export function rotasGrupo(app) {
   criarDiagnosticoWeb({ pagina, esc, faqHtml, foto, BASE, EMPRESA, OK })(r);
   r.get('/sobre', html(sobre));
   r.get('/contato', html(contato));
-  r.get('/parceiros/contadores', html(parceirosContadores));
-  r.get('/parceiros', (_req, res) => res.redirect(301, '/parceiros/contadores'));
-  // Link do parceiro: guarda o código como origem (utm) e leva ao diagnóstico.
-  r.get('/p/:codigo', (req, res) => {
-    const c = String(req.params.codigo || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 40);
-    if (!c) return res.redirect(302, '/diagnostico');
-    res.redirect(302, `/diagnostico?utm_source=${c}&utm_medium=parceiro&utm_campaign=contadores`);
-  });
+  criarParceirosWeb({ pagina, esc, faqHtml, faqLd, crumbLd, cards, produtos, cta, BASE, EMPRESA, naoEncontrada })(r);
   r.get('/privacidade', html(privacidade));
   r.get('/obrigado', (_req, res) => res.type('html').set('cache-control', 'no-store').send(obrigado()));
   for (const f of FAMILIAS) {
