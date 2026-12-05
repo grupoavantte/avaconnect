@@ -112,7 +112,7 @@ r = await msg('5524900000005', 'SAIR');
 check(r.respostas[0].includes('não vai mais receber') && db.prepare("SELECT optout FROM contacts WHERE telefone = '5524900000005'").get().optout === 1, '"SAIR" tira o contato das campanhas');
 const alvo = publico(tid, {});
 check(alvo.length === cts.length && !alvo.some((c) => c.telefone === '5524900000005'), 'público exclui quem saiu');
-db.prepare("INSERT INTO leads (tenant_id, contact_id, etapa) VALUES (?, ?, 'perdido')").run(tid, cts[0].id);
+db.prepare("INSERT INTO leads (tenant_id, contact_id, etapa) VALUES (?, ?, 'perdido') ON CONFLICT(tenant_id, contact_id) DO UPDATE SET etapa = 'perdido'").run(tid, cts[0].id); // o lead já nasce na primeira mensagem
 check(publico(tid, { etapas: ['perdido'] }).length === 1, 'filtro por etapa do CRM');
 process.env.CAMPANHA_LOTE = '3';
 const cid = db.prepare(`INSERT INTO campaigns (tenant_id, nome, modelo, variaveis, texto, filtro, agendada_para) VALUES (?, 'Black', 'promo_black', ?, 'Oi {nome}, 20% off!', '{}', datetime('now'))`)
